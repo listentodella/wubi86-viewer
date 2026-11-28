@@ -42,6 +42,8 @@ export interface CodeDrillProps {
   options?: ReactNode
   /** line above the big character, e.g. the tier hint */
   subtitle?: ReactNode
+  /** 正楷题库使用随站点加载的字体，题目与错题回顾保持一致。 */
+  questionFont?: 'kai' | 'zheng'
   /** extra buttons on the results card */
   extraActions?: ReactNode
   onFinish?: (stats: DrillStats) => void
@@ -50,7 +52,8 @@ export interface CodeDrillProps {
 }
 
 /** Shared engine for every code-dictation drill (random dictation and the tier route). */
-export function CodeDrill({ roots, onSearch, total, draw, options, subtitle, extraActions, onFinish, chart = ROOT_CHART }: CodeDrillProps) {
+export function CodeDrill({ roots, onSearch, total, draw, options, subtitle, questionFont = 'kai', extraActions, onFinish, chart = ROOT_CHART }: CodeDrillProps) {
+  const questionFontClass = questionFont === 'zheng' ? 'font-zhengkai-roots' : 'font-kai'
   const [phase, setPhase] = useState<Phase>('loading')
   const [q, setQ] = useState<Question | null>(null)
   const [buffer, setBuffer] = useState('')
@@ -331,7 +334,7 @@ export function CodeDrill({ roots, onSearch, total, draw, options, subtitle, ext
           <div className="flex flex-col items-center gap-5">
             <div className="text-center">
               {subtitle && <div className="mb-1 text-xs text-ink-2/70 dark:text-white/45">{subtitle}</div>}
-              <div className="font-kai text-7xl leading-none tracking-wide">{q.text}</div>
+              <div className={`${questionFontClass} text-7xl leading-none tracking-wide`}>{q.text}</div>
               <div className="mt-2 text-xs text-ink-2/70 dark:text-white/40">
                 编码 {q.code.length} 位
                 {q.rank > 1 && ` · 词库第 ${q.rank} 候选`}
@@ -458,7 +461,7 @@ export function CodeDrill({ roots, onSearch, total, draw, options, subtitle, ext
                     title={`查看「${w.text}」的拆解`}
                     className="flex items-center gap-2 rounded-xl border border-black/10 px-2.5 py-1.5 transition hover:border-cinnabar/50 dark:border-white/15"
                   >
-                    <span className="font-kai text-2xl leading-none">{w.text}</span>
+                    <span className={`${questionFontClass} text-2xl leading-none`}>{w.text}</span>
                     <span className="font-mono text-xs tracking-wider text-cinnabar dark:text-[#ff8a7a]">{w.code}</span>
                     {w.typed && (
                       <span className="text-[11px] text-ink-2/60 line-through dark:text-white/30">{w.typed}</span>

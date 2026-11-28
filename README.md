@@ -20,6 +20,7 @@
 - 查询记录保存在 localStorage：易忘标记、删除、清空、导入导出、复习卡片
 - 入门教程（`/guide`）：依据晓览《五笔字型入门指南》整理的文字教学页，含9个可展开章节、规则速查表和对应练习入口；明确标注原书来源与词库差异
 - 练习：随机默写五笔全码；分级练习按指法热身 → 键名 → 一级简码 → 成字字根 → 单笔画 → 常用字 500 → 二简 → 识别码 → 常用字 1500/3000 逐层推进，键名和一级简码每轮练完全部 25 字；跟打练习支持古文与常用字范本（任意输入法）
+- 成字字根练习只抽取内置正楷字体覆盖的简体字根（当前 108 字），题目与错题回顾使用内置正楷；繁体及缺少正楷的字不参与出题。
 
 ## 移动端 / PWA
 
@@ -46,7 +47,7 @@
   生成脚本 `scripts/build-zhengkai-font.py`（`npm run font:zhengkai`），人工确认表
   `scripts/zhengkai-roots-review.json`，逐键审核流程见 [docs/zhengkai-review.md](docs/zhengkai-review.md)。
 - `public/fonts/zhengkai-roots.woff2`：网页用的正楷子集（159 字 + 205 个抽笔画部件）；
-  `public/fonts/zhengkai-roots.json` 列出哪些 PUA 槽位有正楷字形。
+  `public/fonts/zhengkai-roots.json` 列出有正楷字形的 PUA 槽位及汉字，供字根显示与练习题库筛选。
 - 字根表页在「正楷 / 黑体」之间切换，**正楷是默认**；黑体是书中原字形，用于对照。
 - `data-src/正楷字根.ttf` 与 `public/fonts/zhengkai-roots.woff2` 之外没有别的字根字体。
   文楷（LXGW WenKai）已于 2026-10 下线，字体、构建脚本与审核工具一并删除，只在 git 历史里保留。

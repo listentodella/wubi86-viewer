@@ -461,10 +461,10 @@ def main() -> None:
     if str(args.ttf_out).lower() != "none":
         build_slot_ttf(args.ttf_out, derived, have)
 
-    # 前端用它判断哪些 PUA 槽位有正楷抽笔画字形；有则按码位渲染，没有才回落到黑体路径。
+    # PUA 供前端渲染字根；chars 供练习题库筛掉没有内置正楷字形的汉字。
     manifest = args.out.with_suffix(".json")
     manifest.write_text(
-        json.dumps({"pua": sorted(f"{cp:04x}" for cp in derived)}, ensure_ascii=False, separators=(",", ":")) + "\n",
+        json.dumps({"pua": sorted(f"{cp:04x}" for cp in derived), "chars": "".join(have)}, ensure_ascii=False, separators=(",", ":")) + "\n",
         encoding="utf-8")
     print(f"wrote {manifest}")
 

@@ -122,6 +122,7 @@ export function TierDrill({ roots, onSearch, focusTierId, nextPractice }: TierDr
         onSearch={onSearch}
         total={total}
         draw={draw}
+        questionFont={tier.id === 'charroot' ? 'zheng' : 'kai'}
         subtitle={`${tier.title} · ${focusTierId ? `入门第 ${step} 步` : `阶段 ${tier.stage}`} · ${tier.hint}`}
         options={
           <span className="text-ink-2 dark:text-white/55">
