@@ -56,7 +56,8 @@ export function TierDrill({ roots, onSearch, focusTierId, nextPractice }: TierDr
     )
   }
 
-  const total = Math.min(ROUND, [...tier.chars].length)
+  const charCount = [...tier.chars].length
+  const total = tier.id === 'simple1' || tier.id === 'keyname' ? charCount : Math.min(ROUND, charCount)
   const idx = tiers.findIndex((t) => t.id === tier.id)
   const next = tiers.length > 1 ? tiers[(idx + 1) % tiers.length] : null
   const record = records[tier.id]
@@ -72,7 +73,7 @@ export function TierDrill({ roots, onSearch, focusTierId, nextPractice }: TierDr
           <span className="text-xs text-ink-2 dark:text-white/45">
             {focusTierId
               ? `${[...tier.chars].length} 字 · ${record ? `最佳 ${Math.round(record.best * 100)}% · ${record.rounds} 轮` : '未练过'}`
-              : '按《五笔字型入门指南》：键名 → 成字字根 → 单笔画 → 一简 / 常用字 → 二简 / 识别码 → 1500 字 → 3000 字'}
+              : '练习路线：键名 → 一级简码 → 成字字根 → 单笔画 → 常用字 500 → 二简 / 识别码 → 1500 字 → 3000 字'}
           </span>
           {!focusTierId && (
             <button className="btn ml-auto !px-2.5 text-xs" onClick={() => resetTierRecords()}>

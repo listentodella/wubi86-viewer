@@ -45,7 +45,7 @@ export function getTutorialTiers() {
   const answers = (entries) => Object.fromEntries(entries.map(([code, char]) => [char, code]))
   return [
     {
-      id: 'simple1', stage: 2, title: '一级简码',
+      id: 'simple1', stage: 1, title: '一级简码',
       hint: '25 个字 · 只打 1 码，输满自动判定；实际输入法需加空格上屏',
       codeLen: 1, chars: one.map(([, char]) => char).join(''), answerCodes: answers(one),
       chart: {
