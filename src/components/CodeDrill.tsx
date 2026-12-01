@@ -47,12 +47,18 @@ export interface CodeDrillProps {
   /** extra buttons on the results card */
   extraActions?: ReactNode
   onFinish?: (stats: DrillStats) => void
+  /** Called once for the first answer (including revealing it); corrections do not count again. */
+  onAttempt?: (question: Question, correct: boolean) => void
+  /** Let a grouped drill refresh its selection when restarting. */
+  onRestart?: () => void
+  questionLabel?: (question: Question) => ReactNode
+  mistakeNote?: string
   /** 本层的键位图/简码表；不给就用整张字根键位图 */
   chart?: PracticeChartInfo
 }
 
 /** Shared engine for every code-dictation drill (random dictation and the tier route). */
-export function CodeDrill({ roots, onSearch, total, draw, options, subtitle, questionFont = 'kai', extraActions, onFinish, chart = ROOT_CHART }: CodeDrillProps) {
+export function CodeDrill({ roots, onSearch, total, draw, options, subtitle, questionFont = 'kai', extraActions, onFinish, onAttempt, onRestart, questionLabel, mistakeNote, chart = ROOT_CHART }: CodeDrillProps) {
   const questionFontClass = questionFont === 'zheng' ? 'font-zhengkai-roots' : 'font-kai'
   const [phase, setPhase] = useState<Phase>('loading')
   const [q, setQ] = useState<Question | null>(null)
@@ -96,10 +102,14 @@ export function CodeDrill({ roots, onSearch, total, draw, options, subtitle, que
   const engaged = useRef(false)
   const drawRef = useRef(draw)
   const finishRef = useRef(onFinish)
+  const attemptRef = useRef(onAttempt)
+  const judged = useRef(false)
+  const finished = useRef(false)
 
   useEffect(() => {
     drawRef.current = draw
     finishRef.current = onFinish
+    attemptRef.current = onAttempt
   })
 
   const focusInput = (force = false) =>
@@ -116,6 +126,8 @@ export function CodeDrill({ roots, onSearch, total, draw, options, subtitle, que
   const start = useCallback(async (forceFocus = false) => {
     const id = ++runId.current
     used.current = new Set()
+    judged.current = false
+    finished.current = false
     setError(null)
     setAttempt(null)
     bufferRef.current = ''
@@ -147,8 +159,12 @@ export function CodeDrill({ roots, onSearch, total, draw, options, subtitle, que
 
   useEffect(() => {
     // deferred so the first render commits before the question is drawn
+    const generation = runId
     const t = window.setTimeout(() => void start(), 0)
-    return () => window.clearTimeout(t)
+    return () => {
+      window.clearTimeout(t)
+      generation.current++
+    }
   }, [start])
 
   const loadNext = useCallback(async () => {
@@ -165,6 +181,7 @@ export function CodeDrill({ roots, onSearch, total, draw, options, subtitle, que
         return
       }
       used.current.add(next.text)
+      judged.current = false
       // 题目、判定、输入框一次性换掉：中间不出现「出题中」，页面也就不会塌一下再撑开
       setAttempt(null)
       bufferRef.current = ''
@@ -178,6 +195,8 @@ export function CodeDrill({ roots, onSearch, total, draw, options, subtitle, que
   }, [])
 
   const finish = useCallback((s: DrillStats) => {
+    if (finished.current) return
+    finished.current = true
     const final = { ...s, endedAt: Date.now() }
     setStats(final)
     setPhase('done')
@@ -186,22 +205,26 @@ export function CodeDrill({ roots, onSearch, total, draw, options, subtitle, que
 
   const submit = useCallback(
     (typed?: string) => {
-      if (!q || attempt) return
+      if (!q || attempt || judged.current) return
+      judged.current = true
       const code = (typed ?? buffer).toLowerCase()
       const ok = code === q.code
       const delta = ok ? scoreFor(q.code.length, stats.streak) : 0
       setAttempt({ ok, code, delta })
       setStats((s) => applyAttempt(s, ok, q))
       if (!ok) setWrong((w) => [...w.slice(0, 19), { text: q.text, code: q.code, typed: code }])
+      attemptRef.current?.(q, ok)
     },
     [q, attempt, buffer, stats.streak],
   )
 
   const giveUp = useCallback(() => {
-    if (!q || attempt) return
+    if (!q || attempt || judged.current) return
+    judged.current = true
     setAttempt({ ok: false, code: '', delta: 0 })
     setStats((s) => applyAttempt(s, false, q))
     setWrong((w) => [...w.slice(0, 19), { text: q.text, code: q.code, typed: '（跳过）' }])
+    attemptRef.current?.(q, false)
   }, [q, attempt])
 
   const advance = useCallback(() => {
@@ -281,7 +304,7 @@ export function CodeDrill({ roots, onSearch, total, draw, options, subtitle, que
       <section className="card p-5 sm:p-7">
         <div className="flex flex-wrap items-center gap-2 text-sm">
           {options}
-          <button className="btn ml-auto" onClick={() => void start(true)}>
+          <button className="btn ml-auto" onClick={() => onRestart ? onRestart() : void start(true)}>
             {phase === 'done' ? '再来一轮' : '重新开始'}
           </button>
         </div>
@@ -334,6 +357,7 @@ export function CodeDrill({ roots, onSearch, total, draw, options, subtitle, que
           <div className="flex flex-col items-center gap-5">
             <div className="text-center">
               {subtitle && <div className="mb-1 text-xs text-ink-2/70 dark:text-white/45">{subtitle}</div>}
+              {questionLabel && <div className="mb-3 text-sm text-cinnabar">{questionLabel(q)}</div>}
               <div className={`${questionFontClass} text-7xl leading-none tracking-wide`}>{q.text}</div>
               <div className="mt-2 text-xs text-ink-2/70 dark:text-white/40">
                 编码 {q.code.length} 位
@@ -410,6 +434,7 @@ export function CodeDrill({ roots, onSearch, total, draw, options, subtitle, que
                     ))}
                   </span>
                 </div>
+                {!attempt.ok && mistakeNote && <p className="mt-2 text-sm text-cinnabar">{mistakeNote}</p>}
                 <p className="mt-1.5 text-xs text-ink-2 dark:text-white/50">
                   你输入：<span className="font-mono">{attempt.code || '（空）'}</span>
                 </p>
@@ -472,7 +497,7 @@ export function CodeDrill({ roots, onSearch, total, draw, options, subtitle, que
             </div>
           )}
           <div className="mt-5 flex flex-wrap gap-2">
-            <button className="btn" onClick={() => void start(true)}>
+            <button className="btn" onClick={() => onRestart ? onRestart() : void start(true)}>
               再来一轮
             </button>
             {extraActions}

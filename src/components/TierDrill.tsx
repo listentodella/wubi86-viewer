@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { getTiers, type PracticeTier, type RootInfo } from '../lib/data'
 import { accuracy, tierQuestion } from '../lib/practice'
 import { recordTierRound, resetTierRecords, useTierRecords } from '../lib/tier-progress'
+import { rootProgress } from '../lib/root-progress'
+import { CharRootDrill } from './CharRootDrill'
 import { CodeDrill } from './CodeDrill'
 import { FingerWarmup } from './FingerWarmup'
 import { ROOT_CHART } from './RootChartPanel'
@@ -57,7 +59,7 @@ export function TierDrill({ roots, onSearch, focusTierId, nextPractice }: TierDr
   }
 
   const charCount = [...tier.chars].length
-  const fullRound = ['simple1', 'keyname', 'charroot'].includes(tier.id)
+  const fullRound = ['simple1', 'keyname'].includes(tier.id)
   const total = fullRound ? charCount : Math.min(ROUND, charCount)
   const idx = tiers.findIndex((t) => t.id === tier.id)
   const next = tiers.length > 1 ? tiers[(idx + 1) % tiers.length] : null
@@ -77,7 +79,11 @@ export function TierDrill({ roots, onSearch, focusTierId, nextPractice }: TierDr
               : '练习路线：键名 → 一级简码 → 成字字根 → 单笔画 → 常用字 500 → 二简 / 识别码 → 1500 字 → 3000 字'}
           </span>
           {!focusTierId && (
-            <button className="btn ml-auto !px-2.5 text-xs" onClick={() => resetTierRecords()}>
+            <button className="btn ml-auto !px-2.5 text-xs" onClick={() => {
+              resetTierRecords()
+              rootProgress.reset()
+              setRun((n) => n + 1)
+            }}>
               清空进度
             </button>
           )}
@@ -117,13 +123,20 @@ export function TierDrill({ roots, onSearch, focusTierId, nextPractice }: TierDr
         )}
       </section>
 
-      <CodeDrill
+      {tier.id === 'charroot' ? (
+        <CharRootDrill
+          key={`${tier.id}-${run}`}
+          tier={tier}
+          roots={roots}
+          onSearch={onSearch}
+          nextAction={next && <button className="btn" onClick={() => { setTierId(next.id); setRun((n) => n + 1) }}>下一层：{next.title} →</button>}
+        />
+      ) : <CodeDrill
         key={`${tier.id}-${run}`}
         roots={roots}
         onSearch={onSearch}
         total={total}
         draw={draw}
-        questionFont={tier.id === 'charroot' ? 'zheng' : 'kai'}
         subtitle={`${tier.title} · ${focusTierId ? `入门第 ${step} 步` : `阶段 ${tier.stage}`} · ${tier.hint}`}
         options={
           <span className="text-ink-2 dark:text-white/55">
@@ -147,7 +160,7 @@ export function TierDrill({ roots, onSearch, focusTierId, nextPractice }: TierDr
             </button>
           ) : null
         }
-      />
+      />}
     </div>
   )
 }

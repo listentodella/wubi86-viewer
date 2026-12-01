@@ -25,7 +25,7 @@ const listeners = new Set<() => void>()
 
 function commit(next: Record<string, TierRecord>) {
   records = next
-  localStorage.setItem(KEY, JSON.stringify(next))
+  try { localStorage.setItem(KEY, JSON.stringify(next)) } catch { /* Keep this session usable if storage is full or unavailable. */ }
   listeners.forEach((l) => l())
 }
 
