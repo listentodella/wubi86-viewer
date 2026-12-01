@@ -57,7 +57,8 @@ export function TierDrill({ roots, onSearch, focusTierId, nextPractice }: TierDr
   }
 
   const charCount = [...tier.chars].length
-  const total = tier.id === 'simple1' || tier.id === 'keyname' ? charCount : Math.min(ROUND, charCount)
+  const fullRound = ['simple1', 'keyname', 'charroot'].includes(tier.id)
+  const total = fullRound ? charCount : Math.min(ROUND, charCount)
   const idx = tiers.findIndex((t) => t.id === tier.id)
   const next = tiers.length > 1 ? tiers[(idx + 1) % tiers.length] : null
   const record = records[tier.id]
@@ -126,7 +127,7 @@ export function TierDrill({ roots, onSearch, focusTierId, nextPractice }: TierDr
         subtitle={`${tier.title} · ${focusTierId ? `入门第 ${step} 步` : `阶段 ${tier.stage}`} · ${tier.hint}`}
         options={
           <span className="text-ink-2 dark:text-white/55">
-            本层 {[...tier.chars].length} 字 · 一轮 {total} 题 · 答对即自动进入下一题
+            本层 {charCount} 字 · {fullRound ? `每轮全部 ${total} 题，随机不重复` : `一轮 ${total} 题`} · 答对即自动进入下一题
           </span>
         }
         chart={tier.chart ?? ROOT_CHART}
