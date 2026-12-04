@@ -2,25 +2,50 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import {
-  emptyRootLearning, needsConsolidation, nextRootGroup, parseRootLearning,
-  rootGroupRound, rootGroups, rootReviewCandidates, updateRootMemory,
+  emptyRootLearning, migrateRootGroups, needsConsolidation, nextRootGroup, parseRootLearning,
+  rootGroupRound, rootGroups, rootReviewCandidates, rootZone, ROOT_ZONES, updateRootMemory,
 } from '../../src/lib/root-memory.ts'
+import { KEYS } from '../../src/lib/keys.ts'
 
 const tier = JSON.parse(readFileSync(new URL('../../public/data/tiers.json', import.meta.url), 'utf8')).tiers.find((t) => t.id === 'charroot')
-const groups = rootGroups(tier.chars)
+const zonedGroups = rootGroups(tier.chars, tier.rootKeys)
+const groups = zonedGroups.map((group) => group.chars)
 const NOW = 1_800_000_000_000
 const DAY = 86_400_000
 const wrong = (when = NOW) => updateRootMemory(undefined, false, when)
 
-test('108个有正楷的简体成字字根固定分9组，每组12字，无遗漏或重复', () => {
-  assert.equal(groups.length, 9)
-  for (const group of groups) assert.equal([...group].length, 12)
-  assert.equal(groups.join(''), tier.chars)
+test('108个正楷简体字根按横竖撇点折分11小组，各组不跨区、最多12字且完整覆盖', () => {
+  assert.equal(groups.length, 11)
+  assert.deepEqual(groups.map((group) => [...group].length), [12, 12, 10, 10, 10, 9, 10, 10, 9, 8, 8])
+  assert.deepEqual(new Set(groups.join('')), new Set(tier.chars))
   assert.equal(new Set(groups.join('')).size, 108)
-  assert.deepEqual(rootGroups(tier.chars), groups)
+  assert.deepEqual(rootGroups(tier.chars, tier.rootKeys), zonedGroups)
+  for (const group of zonedGroups) for (const ch of group.chars) assert.equal(rootZone(tier.rootKeys[ch]).zone, group.zone)
+  assert.deepEqual(ROOT_ZONES.map((zone) => zonedGroups.filter((group) => group.zone === zone.zone).reduce((n, group) => n + [...group.chars].length, 0)), [24, 20, 19, 20, 25])
   const font = new Set(JSON.parse(readFileSync(new URL('../../public/fonts/zhengkai-roots.json', import.meta.url), 'utf8')).chars)
   for (const ch of groups.join('')) assert(font.has(ch), ch)
   for (const ch of '釒貝馬車糹門訁匸氺朩䒑镸龶龵癶') assert(!tier.chars.includes(ch), ch)
+})
+
+test('按原始成字字根所在键分区，不按汉字首笔猜区；组内键序与字根键盘一致', () => {
+  const source = new Map(readFileSync(new URL('../../data-src/data-wubi-v86.tsv', import.meta.url), 'utf8').split('\n').slice(1).filter(Boolean).map((line) => line.split('\t').slice(0, 2)))
+  for (const ch of tier.chars) assert.equal(tier.rootKeys[ch], source.get(ch)[0], ch)
+  for (const zone of ROOT_ZONES) {
+    for (const key of zone.keys) assert.equal(KEYS[key].zone, zone.zone)
+    const chars = zonedGroups.filter((group) => group.zone === zone.zone).flatMap((group) => [...group.chars])
+    const positions = chars.map((ch) => zone.keys.indexOf(tier.rootKeys[ch]))
+    assert.deepEqual(positions, positions.toSorted((a, b) => a - b))
+  }
+  assert.equal(rootZone(tier.rootKeys['力']).name, '竖区')
+  assert.equal(rootZone(tier.rootKeys['心']).name, '折区')
+  assert.equal(rootZone(tier.rootKeys['小']).name, '点区')
+})
+
+test('键位数据缺失时不悄悄漏字或恢复混区，重复字只计一次', () => {
+  assert.deepEqual(rootGroups(tier.chars, {}), [])
+  assert.deepEqual(rootGroups(tier.chars, { ...tier.rootKeys, '力': 'z' }), [])
+  assert.deepEqual(rootGroups(tier.chars + tier.chars, tier.rootKeys), zonedGroups)
+  assert.equal(rootZone(''), undefined)
 })
 
 test('新用户每组12题；下一组保留12字，最多额外带4个错字且不重复', () => {
@@ -89,12 +114,12 @@ test('到期优先于未到期，最近再次出错优先于已经连续答对�
   assert.deepEqual(rootReviewCandidates(tier.chars, records, NOW), [failed, due, future])
 })
 
-test('完整覆盖九组，即使有错题也不占用新字名额', () => {
+test('完整覆盖所有区，即使有错题也不占用本组字数', () => {
   const records = {}
   const covered = new Set()
   for (const group of groups) {
     const round = rootGroupRound(tier.chars, group, records, NOW)
-    assert.equal(round.base.length, 12)
+    assert.equal(round.base.length, [...group].length)
     assert(round.carry.length <= 4)
     assert.equal(new Set(round.chars).size, [...round.chars].length)
     for (const ch of round.base) {
@@ -105,11 +130,29 @@ test('完整覆盖九组，即使有错题也不占用新字名额', () => {
   assert.deepEqual(covered, new Set(tier.chars))
 })
 
-test('下一组跳过已练分组，第九组后可找回未练组或开始第二轮', () => {
+test('下一组先沿当前区继续再进入下一区；最后一组后找回未练组或重新开始', () => {
   assert.equal(nextRootGroup(groups, [groups[0]], 0), 1)
   assert.equal(nextRootGroup(groups, [groups[0], groups[1]], 0), 2)
-  assert.equal(nextRootGroup(groups, groups.filter((_, i) => i !== 3), 8), 3)
-  assert.equal(nextRootGroup(groups, groups, 8), 0)
+  assert.equal(nextRootGroup(groups, groups.filter((_, i) => i !== 3), groups.length - 1), 3)
+  assert.equal(nextRootGroup(groups, groups, groups.length - 1), 0)
+})
+
+test('旧版九组迁移保留逐字错题、复习时间；按完整覆盖迁移新分组且只迁移一次', () => {
+  const legacy = []
+  for (let i = 0; i < tier.chars.length; i += 12) legacy.push(tier.chars.slice(i, i + 12))
+  const parsed = parseRootLearning(JSON.stringify({ version: 1, records: { '用': wrong() }, completedGroups: legacy.slice(0, 4), nextGroup: 4 }))
+  assert.equal(parsed.grouping, 'legacy')
+  const migrated = migrateRootGroups(parsed, groups)
+  assert.deepEqual(migrated.records, parsed.records)
+  const covered = new Set(legacy.slice(0, 4).join(''))
+  assert.deepEqual(migrated.completedGroups, groups.filter((group) => [...group].every((ch) => covered.has(ch))))
+  assert.equal(migrated.nextGroup, groups.findIndex((group) => !migrated.completedGroups.includes(group)))
+  assert.equal(migrateRootGroups(migrated, groups), migrated)
+  assert.deepEqual(parseRootLearning(JSON.stringify(migrated)), migrated)
+  const allDone = migrateRootGroups({ ...parsed, completedGroups: legacy }, groups)
+  assert.deepEqual(allDone.completedGroups, groups)
+  assert.equal(allDone.nextGroup, 0)
+  assert.equal(migrateRootGroups(parsed, []), parsed, '缺分区数据时不能提前丢失旧进度')
 })
 
 test('记录序列化后可恢复错误率、复习时间和分组位置', () => {

@@ -2,6 +2,22 @@ export const ROOT_GROUP_SIZE = 12
 export const ROOT_CARRY_LIMIT = 4
 const DAY = 24 * 60 * 60 * 1000
 
+export const ROOT_ZONES = [
+  { zone: 1, name: '横区', keys: 'gfdsa' },
+  { zone: 2, name: '竖区', keys: 'hjklm' },
+  { zone: 3, name: '撇区', keys: 'trewq' },
+  { zone: 4, name: '点区', keys: 'yuiop' },
+  { zone: 5, name: '折区', keys: 'nbvcx' },
+]
+
+export interface RootGroup {
+  zone: number
+  part: number
+  chars: string
+}
+
+export const rootZone = (key: string) => ROOT_ZONES.find((zone) => zone.keys.includes(key) && key.length === 1)
+
 export interface RootMemory {
   attempts: number
   errors: number
@@ -16,15 +32,37 @@ export interface RootLearningState {
   records: Record<string, RootMemory>
   completedGroups: string[]
   nextGroup: number
+  grouping: 'legacy' | 'zones-v1'
 }
 
-export const emptyRootLearning = (): RootLearningState => ({ version: 1, records: {}, completedGroups: [], nextGroup: 0 })
+export const emptyRootLearning = (): RootLearningState => ({ version: 1, records: {}, completedGroups: [], nextGroup: 0, grouping: 'zones-v1' })
 
-export function rootGroups(chars: string): string[] {
+/** Group by the actual root key, not by a guessed first stroke (e.g. 力 belongs to L / 竖区). */
+export function rootGroups(chars: string, keys: Record<string, string>): RootGroup[] {
   const unique = [...new Set(chars)]
-  const groups: string[] = []
-  for (let i = 0; i < unique.length; i += ROOT_GROUP_SIZE) groups.push(unique.slice(i, i + ROOT_GROUP_SIZE).join(''))
+  if (unique.some((ch) => !rootZone(keys[ch] ?? ''))) return []
+  const groups: RootGroup[] = []
+  for (const zone of ROOT_ZONES) {
+    const ordered = [...zone.keys].flatMap((key) => unique.filter((ch) => keys[ch] === key))
+    const count = Math.ceil(ordered.length / ROOT_GROUP_SIZE)
+    let offset = 0
+    // Balance the final groups so 25 roots become 9 + 8 + 8, rather than 12 + 12 + 1.
+    for (let part = 0; part < count; part++) {
+      const size = Math.ceil((ordered.length - offset) / (count - part))
+      groups.push({ zone: zone.zone, part: part + 1, chars: ordered.slice(offset, offset + size).join('') })
+      offset += size
+    }
+  }
   return groups
+}
+
+/** Preserve per-root memory and credit new groups only when every root was in a completed old group. */
+export function migrateRootGroups(state: RootLearningState, groups: string[]): RootLearningState {
+  if (state.grouping === 'zones-v1' || !groups.length) return state
+  const practised = new Set(state.completedGroups.join(''))
+  const completedGroups = groups.filter((group) => [...group].every((ch) => practised.has(ch)))
+  const firstIncomplete = groups.findIndex((group) => !completedGroups.includes(group))
+  return { ...state, grouping: 'zones-v1', completedGroups, nextGroup: Math.max(0, firstIncomplete) }
 }
 
 /** A correction after revealing the answer must not call this again for the same question. */
@@ -95,6 +133,7 @@ export function parseRootLearning(raw: string | null): RootLearningState {
         ? [...new Set<string>(value.completedGroups.filter((g: unknown) => typeof g === 'string' && [...g].length > 0 && [...g].length <= ROOT_GROUP_SIZE))]
         : [],
       nextGroup: Number.isSafeInteger(value.nextGroup) && value.nextGroup >= 0 ? value.nextGroup : 0,
+      grouping: value.grouping === 'zones-v1' ? 'zones-v1' : 'legacy',
     }
   } catch {
     return empty

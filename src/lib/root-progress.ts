@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { emptyRootLearning, nextRootGroup, parseRootLearning, updateRootMemory, type RootLearningState } from './root-memory'
+import { emptyRootLearning, migrateRootGroups, nextRootGroup, parseRootLearning, updateRootMemory, type RootLearningState } from './root-memory'
 
 const KEY = 'wubi86.root-learning.v1'
 const listeners = new Set<() => void>()
@@ -31,6 +31,10 @@ window.addEventListener('storage', (event) => {
 export const rootProgress = {
   get: () => state,
   isPersistent: () => persistent,
+  configureGroups(groups: string[]) {
+    const migrated = migrateRootGroups(state, groups)
+    if (migrated !== state) commit(migrated)
+  },
   record(char: string, correct: boolean) {
     commit({ ...state, records: { ...state.records, [char]: updateRootMemory(state.records[char], correct, Date.now()) } })
   },

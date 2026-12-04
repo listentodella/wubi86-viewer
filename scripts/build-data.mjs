@@ -195,7 +195,7 @@ const strokes = tierChars.stroke.filter((ch) => '一丨丿丶乙'.includes(ch))
 const tiers = [
   { id: 'keyname', stage: 1, title: '键名汉字', hint: '连按四下所在键（多数输入法可「按一下 + 选 2」）', codeLen: 4, chars: keynames.join('') },
   simple1Tier,
-  { id: 'charroot', stage: 1, title: '成字字根', hint: '只练有正楷的简体字根；报户口 + 首笔 + 次笔 + 末笔，两笔字全码 3 码', codeLen: 0, chars: charRoots.join('') },
+  { id: 'charroot', stage: 1, title: '成字字根', hint: '按横竖撇点折分区练简体正楷；报户口 + 首笔 + 次笔 + 末笔，两笔字全码 3 码', codeLen: 0, chars: charRoots.join(''), rootKeys: Object.fromEntries(charRoots.map((ch) => [ch, wubi.get(ch).code[0]])) },
   { id: 'stroke', stage: 1, title: '单笔画', hint: '报户口 + 该笔画 + LL', codeLen: 0, chars: strokes.join('') },
   { id: 'common500', stage: 2, title: '常用字 500', hint: '字频前 500，按全码作答（反馈里会给出简码）', codeLen: 0, chars: simpleChars.slice(0, 500).join('') },
   simple2Tier,
