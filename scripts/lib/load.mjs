@@ -17,7 +17,9 @@ export function loadWubi() {
       more: f[3],
       keyUnit: f[4] === '1',
       strokeUnit: f[5] === '1',
-      charUnit: f[6] === '1',
+      // The source incorrectly marks 虍 as a whole-character root. Its own
+      // decomposition is the four-stroke H root + 七 A + identification V.
+      charUnit: f[6] === '1' && f[0] !== '虍',
       units,
       flag: f[8],
       segments: /\d/.test(f[9] ?? '') ? parseSegments(f[9]) : null,

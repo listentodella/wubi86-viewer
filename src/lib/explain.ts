@@ -70,7 +70,6 @@ export function buildParts(rec: CharRecord, roots: Record<string, RootInfo>): Co
         if (i === 0) return { letter, kind: 'charroot', glyph: r[0], strokes: all, label: '报户口', color: 0 }
         const s = picks[i - 1]
         const type = STROKE_KEYS.indexOf(letter)
-        // Some dictionary components (e.g. 虍 HAV) do not use the stroke-key rule.
         // Never invent a stroke/highlight for an unverified mapping.
         if (type < 1 || type !== strokeType(rec, s)) {
           return { letter, kind: 'pad', strokes: [], label: '字库编码', color: -1 }
@@ -153,6 +152,7 @@ export function explainChar(ch: string, rec: CharRecord, roots: Record<string, R
   } else if (rec.t === 3) {
     summary.push(`「${ch}」是单笔画字根：先敲两次该笔画所在键 ${up(full.slice(0, 2))}，再补两个 L → ${up(full)}。`)
   } else {
+    if (rec.component) summary.push(`「${ch}」作为偏旁部件查询，按普通拆分规则取码，不按成字字根“报户口”取码。`)
     const rootParts = parts.filter((p) => p.kind === 'root')
     const idPart = parts.find((p) => p.kind === 'id')
     if (idPart) {

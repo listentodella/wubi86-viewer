@@ -97,7 +97,7 @@ export interface TiersFile {
 // Bump when the data format changes so cached shards from older builds are not reused.
 // 也应在数据内容修正时 bump：SW 运行时缓存与 _headers 都按完整 URL（含 ?v=）存取，
 // 不 bump 则旧内容可能被 HTTP/SW 缓存兜住最长 24 小时。
-const DATA_VERSION = 11
+const DATA_VERSION = 12
 const cache = new Map<string, Promise<unknown>>()
 
 function fetchJson<T>(path: string): Promise<T> {

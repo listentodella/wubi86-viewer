@@ -150,7 +150,7 @@ export function CharCard({ ch, rec, roots, onSearch, compact }: Props) {
 
         <div className="min-w-0">
           <header className="flex flex-wrap items-start gap-x-4 gap-y-2">
-            <h2 className={`${rec.t === 2 ? 'font-zhengkai-roots' : 'font-kai'} text-6xl leading-none`}>{ch}</h2>
+            <h2 className={`${rec.t === 2 || rec.shapeNote ? 'font-zhengkai-roots' : 'font-kai'} text-6xl leading-none`}>{ch}</h2>
             <div className="flex flex-col gap-1 pt-1 text-sm text-ink-2 dark:text-white/60">
               {rec.py && <span className="text-base">{rec.py}</span>}
               <span className="flex flex-wrap gap-x-3">

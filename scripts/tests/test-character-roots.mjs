@@ -60,11 +60,25 @@ test('止等六字的取码映射保持现代书写笔顺不变，并给出明�
   assert.equal(buildParts(record('止'), roots)[2].label, '取码次笔·竖')
 })
 
-test('虍的HAV不能套成首笔次笔，查询说明明确标注偏旁', () => {
-  const ex = explainChar('虍', record('虍'), roots)
+test('虍按虎头前四笔H、七A、折杂合识别码V拆分，三键都有有效讲解和高亮', () => {
+  const rec = record('虍'), ex = explainChar('虍', rec, roots)
+  assert.equal(rec.t, 0)
+  assert.equal(rec.q, 'source')
+  assert.equal(ex.full, 'hav')
+  assert.deepEqual(ex.parts.map(({ letter, kind, strokes, color }) => ({ letter, kind, strokes, color })), [
+    { letter: 'h', kind: 'root', strokes: [0, 1, 2, 3], color: 0 },
+    { letter: 'a', kind: 'root', strokes: [4, 5], color: 1 },
+    { letter: 'v', kind: 'id', strokes: [5], color: 4 },
+  ])
+  assert.equal(ex.parts[0].label, '虎头前四笔')
+  assert.equal(ex.parts[1].label, '七')
+  assert.equal(ex.parts[2].label, '识别码 53')
+  assert.deepEqual(ex.strokeColor, [0, 0, 0, 0, 1, 1])
   assert(ex.summary.some((s) => s.includes('偏旁部件')))
+  assert(ex.summary.some((s) => s.includes('折') && s.includes('杂合') && s.includes('53') && s.includes('V')))
   assert(!ex.summary.some((s) => s.includes('本身就是一个成字字根')))
-  assert(ex.parts.slice(1).every((p) => p.kind === 'pad' && p.strokes.length === 0))
+  assert(!ex.parts.some((p) => p.kind === 'pad'))
+  assert(!tier.chars.includes('虍'))
 })
 
 test('特殊取码提示覆盖六个入门例外，普通字和简码题不误报', async () => {

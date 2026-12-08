@@ -139,7 +139,7 @@ for (const ch of allChars) {
     stats.decomposed++
     rec.full = w.code
     rec.t = w.keyUnit ? 1 : w.strokeUnit ? 3 : w.charUnit ? 2 : 0
-    if (rec.t === 2 && COMPONENT_ROOTS.has(ch)) rec.component = true
+    if (COMPONENT_ROOTS.has(ch)) rec.component = true
     if (rec.t === 2 && ROOT_CODING_OVERRIDES[ch]) rec.rootCoding = ROOT_CODING_OVERRIDES[ch]
     const ru = w.keyUnit || w.charUnit || w.strokeUnit ? w.units : rootUnitsOf(w, model.idUnits)
     rec.r = ru.map(hex)
