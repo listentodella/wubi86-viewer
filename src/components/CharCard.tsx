@@ -6,6 +6,7 @@ import { KEYS, STROKE_NAMES } from '../lib/keys'
 import { history, useHistory } from '../lib/history'
 import { RichText, RootGlyph, slotColor } from './RootGlyph'
 import { Tianzige } from './Tianzige'
+import { CodingNotice } from './CodingNotice'
 
 interface Props {
   ch: string
@@ -144,6 +145,7 @@ export function CharCard({ ch, rec, roots, onSearch, compact }: Props) {
             </p>
           )}
           {!hasStrokes && <p className="text-xs text-ink-2/70 dark:text-white/40">暂无该字的笔画矢量数据</p>}
+          {rec.shapeNote && <p className="text-center text-xs leading-5 text-ink-2 dark:text-white/50">{rec.shapeNote}</p>}
         </div>
 
         <div className="min-w-0">
@@ -173,6 +175,8 @@ export function CharCard({ ch, rec, roots, onSearch, compact }: Props) {
             </button>
           </header>
 
+          {rec.rootCoding && <div className="mt-4"><CodingNotice note={rec.rootCoding.note} detailed /></div>}
+
           {fullParts.length > 0 && rec.r && (
             <div className="mt-5 flex flex-wrap items-end gap-2.5">
               {fullParts.map((p, i) => (
@@ -190,7 +194,7 @@ export function CharCard({ ch, rec, roots, onSearch, compact }: Props) {
           )}
 
           <div className="mt-5 space-y-2 leading-7 text-[15px]">
-            {ex.summary.map((s, i) => (
+            {ex.summary.filter((s) => !rec.rootCoding || !s.startsWith('取码提示：')).map((s, i) => (
               <p key={i} className={s.startsWith('（') ? 'text-xs text-ink-2/70 dark:text-white/40' : ''}>
                 <RichText text={s} roots={roots} />
               </p>

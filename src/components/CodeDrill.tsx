@@ -18,6 +18,7 @@ import { RootGlyph, slotColor } from './RootGlyph'
 import { Stat } from './Stat'
 import { isCoarsePointer, keepAboveKeyboard } from '../lib/mobile'
 import { CharCard } from './CharCard'
+import { CodingNotice } from './CodingNotice'
 
 type Phase = 'ready' | 'loading' | 'run' | 'done'
 
@@ -378,6 +379,7 @@ export function CodeDrill({ roots, onSearch, total, draw, options, subtitle, que
               {subtitle && <div className="mb-1 text-xs text-ink-2/70 dark:text-white/45">{subtitle}</div>}
               {questionLabel && <div className="mb-3 text-sm text-cinnabar">{questionLabel(q)}</div>}
               <div className={`${questionFontClass} text-7xl leading-none tracking-wide`}>{q.text}</div>
+              {q.codingNote && <div className="mt-4 max-w-sm"><CodingNotice note={q.codingNote} /></div>}
               <div className="mt-2 text-xs text-ink-2/70 dark:text-white/40">
                 编码 {q.code.length} 位
                 {q.rank > 1 && ` · 词库第 ${q.rank} 候选`}

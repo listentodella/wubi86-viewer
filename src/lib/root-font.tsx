@@ -32,7 +32,7 @@ export function RootFontProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let alive = true
-    fetch('/fonts/zhengkai-roots.json')
+    fetch('/fonts/zhengkai-roots.json?v=2')
       .then((r) => (r.ok ? r.json() : null))
       .then((d: { pua?: string[] } | null) => {
         if (alive && d?.pua) setZheng(new Set(d.pua))

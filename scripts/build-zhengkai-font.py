@@ -39,6 +39,22 @@ OUT_DEFAULT = REPO / "public" / "fonts" / "zhengkai-roots.woff2"
 TTF_DEFAULT = REPO / "data-src" / "正楷字根.ttf"
 LICENSE_OUT = REPO / "public" / "fonts" / "zhengkai-roots-license.txt"
 CJK = re.compile(r"^[\u3007\u3400-\u9fff]$")
+CHARACTER_SHAPES = json.loads((REPO / "scripts" / "character-shapes.json").read_text(encoding="utf-8"))
+
+
+def load_character_shape(ch: str) -> dict:
+    """Use the same component proportions as query animations, without editing upstream paths."""
+    data = json.loads((MMH / f"{ch}.json").read_text(encoding="utf-8"))
+    shape = CHARACTER_SHAPES.get(ch)
+    if shape:
+        source = json.loads((MMH / f"{shape['source']}.json").read_text(encoding="utf-8"))
+        indices = shape["strokes"]
+        if (len(indices) != len(data["strokes"]) or indices != sorted(set(indices))
+                or any(type(i) is not int or not 0 <= i < len(source["strokes"]) for i in indices)):
+            raise ValueError(f"Invalid character shape: {ch}")
+        data = {**data, "strokes": [source["strokes"][i] for i in indices],
+                "medians": [source["medians"][i] for i in indices]}
+    return data
 
 # 既有人工指定取法保持不变；新的批量确认存 scripts/zhengkai-roots-review.json。
 # 码位 -> (源字, [要保留的笔序，0 起], 可选摆放参数)
@@ -341,14 +357,14 @@ def build_slot_ttf(out: Path, derived: dict[int, tuple], have: list[str]) -> Non
         if cp in derived:
             src, idx = derived[cp][0], derived[cp][1]
             opts = derived[cp][2] if len(derived[cp]) > 2 else {}
-            data = json.loads((MMH / f"{src}.json").read_text(encoding="utf-8"))
+            data = load_character_shape(src)
             strokes = [data["strokes"][i] for i in idx]
             scale, dx, dy = 1.0, 0.0, 0.0
             if isinstance(opts, dict) and opts.get("fit"):
                 scale, dx, dy = fit_to_hei(strokes, str(opts["fit"]))
             build_glyph(strokes, pen, scale * k, dx * k, dy * k)
         else:
-            data = json.loads((MMH / f"{chr(res['codepoint'])}.json").read_text(encoding="utf-8"))
+            data = load_character_shape(chr(res['codepoint']))
             build_glyph(data["strokes"], pen, k, 0.0, 0.0)
         glyph = pen.glyph()
         glyph.recalcBounds(hei["glyf"])            # 新字形还没算过 bbox，lsb 要用 xMin
@@ -405,14 +421,14 @@ def main() -> None:
 
     glyphs = {}
     for c in have:
-        data = json.loads((MMH / f"{c}.json").read_text(encoding="utf-8"))
+        data = load_character_shape(c)
         pen = TTGlyphPen(None)
         build_glyph(data["strokes"], pen)
         glyphs[f"uni{ord(c):04X}"] = pen.glyph()
     for cp, spec in derived.items():
         src, idx = spec[0], spec[1]
         opts = spec[2] if len(spec) > 2 else {}
-        data = json.loads((MMH / f"{src}.json").read_text(encoding="utf-8"))
+        data = load_character_shape(src)
         strokes = [data["strokes"][i] for i in idx]
         scale, dx, dy = 1.0, 0.0, 0.0
         if isinstance(opts, dict) and opts.get("fit"):

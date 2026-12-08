@@ -150,6 +150,7 @@ for (const ch of allChars) {
   if (hw) {
     stats.strokes++
     rec.s = hw.strokes
+    if (hw.shapeNote) rec.shapeNote = hw.shapeNote
     if (w && rec.t === 0) {
       const r = segmentChar(w, c, model, hw.strokes.length)
       if (r) {

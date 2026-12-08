@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { buildParts, explainChar } from '../../src/lib/explain.ts'
-import { tierQuestion } from '../../src/lib/practice.ts'
+import { charQuestion, tierQuestion } from '../../src/lib/practice.ts'
 import { COMPONENT_ROOTS, PRACTICE_CHARACTER_ROOTS } from '../lib/character-roots.mjs'
 
 const read = (path) => JSON.parse(readFileSync(new URL(`../../public/data/${path}`, import.meta.url), 'utf8'))
@@ -65,4 +65,27 @@ test('虍的HAV不能套成首笔次笔，查询说明明确标注偏旁', () =>
   assert(ex.summary.some((s) => s.includes('偏旁部件')))
   assert(!ex.summary.some((s) => s.includes('本身就是一个成字字根')))
   assert(ex.parts.slice(1).every((p) => p.kind === 'pad' && p.strokes.length === 0))
+})
+
+test('特殊取码提示覆盖六个入门例外，普通字和简码题不误报', async () => {
+  const marked = []
+  for (const ch of tier.chars) {
+    const q = await tierQuestion({ ...tier, chars: ch }, new Set())
+    if (q.codingNote) marked.push(ch)
+    assert.equal(q.codingNote, record(ch).rootCoding?.note, ch)
+  }
+  assert.deepEqual(new Set(marked), new Set('止方力乃戈戋'))
+  assert((await charQuestion('止')).codingNote)
+  assert.equal((await charQuestion('五')).codingNote, undefined)
+  const shorthand = await tierQuestion({ ...tier, chars: '方', codeLen: 2, answerCodes: { 方: 'yy' } }, new Set())
+  assert.equal(shorthand.codingNote, undefined)
+})
+
+test('虍的查询和动画使用虎的前六笔，保留虎字头比例', () => {
+  const tiger = JSON.parse(readFileSync(new URL('../../data-src/hanzi-writer-data/虎.json', import.meta.url), 'utf8'))
+  const rec = record('虍')
+  assert.deepEqual(rec.s, tiger.strokes.slice(0, 6))
+  assert.equal(rec.ss, '215315')
+  assert.match(rec.shapeNote, /虎.*前六笔/)
+  assert.deepEqual(record('虎').s, tiger.strokes)
 })

@@ -3,7 +3,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 @font-face {
   font-family: 'ZhengKai Roots';
-  src: url('/fonts/zhengkai-roots.woff2') format('woff2');
+  src: url('/fonts/zhengkai-roots.woff2?v=2') format('woff2');
   font-display: swap;
   font-weight: 400;
   font-style: normal;

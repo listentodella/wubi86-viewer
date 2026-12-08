@@ -1,4 +1,4 @@
-import { getChar, getCharShard, getCodeShard, getWordCodes, type DictCode, type PracticeTier } from './data.ts'
+import { getChar, getCharShard, getCodeShard, getWordCodes, type CharRecord, type DictCode, type PracticeTier } from './data.ts'
 
 /** a–y are the 25 coding keys (z is the wildcard key and never appears in a code). */
 export const CODE_LETTERS = 'abcdefghijklmnopqrstuvwxy'
@@ -22,6 +22,8 @@ export interface Question {
   rank: number
   /** candidate count under `code` */
   n: number
+  /** Only full-code character questions need a warning about exceptional stroke order. */
+  codingNote?: string
 }
 
 export interface DrillStats {
@@ -86,17 +88,17 @@ const isHanText = (s: string) => s.length > 0 && [...s].every((c) => HAN.test(c)
 const pick = <T>(list: T[]): T => list[Math.floor(Math.random() * list.length)]
 const shuffled = <T>(list: T[]): T[] => [...list].sort(() => Math.random() - 0.5)
 
-function withCodes(text: string, codes: DictCode[]): Question {
+function withCodes(text: string, codes: DictCode[], rec?: CharRecord): Question {
   const sorted = [...codes].sort((a, b) => b[0].length - a[0].length || a[1] - b[1])
   const [code, rank, n] = sorted[0]
-  return { text, code, alternatives: sorted.slice(1).map(([c]) => c), rank, n }
+  return { text, code, alternatives: sorted.slice(1).map(([c]) => c), rank, n, codingNote: code === rec?.full ? rec.rootCoding?.note : undefined }
 }
 
 /** Codes of a single character, for hints outside the drill loop. */
 export async function charQuestion(ch: string): Promise<Question | null> {
   const rec = await getChar(ch)
   if (!rec || !rec.codes.length) return null
-  return withCodes(ch, rec.codes)
+  return withCodes(ch, rec.codes, rec)
 }
 
 /**
@@ -116,7 +118,7 @@ async function charQuestionDraw(commonOnly: boolean, used: Set<string>): Promise
         (!commonOnly || (rec.freq ?? 0) >= COMMON_FREQ),
     )
     for (const [ch, rec] of shuffled(pool)) {
-      const q = withCodes(ch, rec.codes)
+      const q = withCodes(ch, rec.codes, rec)
       if (q.code.length >= 3) return q
     }
   }
@@ -189,6 +191,7 @@ export async function tierQuestion(tier: PracticeTier, used: Set<string>): Promi
         alternatives: [...new Set((rec?.codes ?? []).map(([code]) => code).filter((code) => code !== tutorialCode))],
         rank: candidate?.[1] ?? 1,
         n: candidate?.[2] ?? 1,
+        codingNote: tutorialCode === rec?.full ? rec.rootCoding?.note : undefined,
       }
     }
     if (!rec || !rec.codes.length) continue
@@ -200,6 +203,7 @@ export async function tierQuestion(tier: PracticeTier, used: Set<string>): Promi
       alternatives: [...new Set(longest.map(([c]) => c).filter((c) => c !== code))],
       rank,
       n,
+      codingNote: code === rec.full ? rec.rootCoding?.note : undefined,
     }
   }
   return null

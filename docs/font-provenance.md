@@ -128,3 +128,13 @@
 - **授权**：这些轮廓来自 Make Me a Hanzi，其源头是文鼎 PL 楷书（Arphic Public License），
   与文楷（SIL OFL）不同体系；随附 `public/fonts/zhengkai-roots-license.txt` 说明来源，
   字体名不使用文鼎保留名称（命名为 `ZhengKai Roots` / `ZhengKaiRoots-Regular`）。
+
+## 虎字头的部件比例修正（2026-12-08）
+
+独立「虍」的 MMH 字形内部两笔较舒展，与「虎」中的虎字头比例不同。本站通过
+`scripts/character-shapes.json` 指定使用「虎」的前六笔，保留各笔的原有位置与比例，
+不单独拉伸或缩放内部两笔。原始 MMH 文件保留原样。
+
+数据生成与字体生成共用这份选笔配置：查询田字格、笔顺动画、Unicode「虍」的 WOFF2
+字形，以及等码位 TTF 的 E072 槽位使用一致轮廓。H 键的 E076 本来就是「虎」前四笔，
+仍保持四笔的字根形态；「虎」本身和其他字根轮廓不受影响。

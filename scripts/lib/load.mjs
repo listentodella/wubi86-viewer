@@ -45,10 +45,19 @@ export function loadChars() {
 }
 
 const hwCache = new Map()
+const characterShapes = JSON.parse(readFileSync(new URL('../character-shapes.json', import.meta.url), 'utf8'))
 export function loadHanziWriter(ch) {
   if (hwCache.has(ch)) return hwCache.get(ch)
   const p = join(SRC, 'hanzi-writer-data', `${ch}.json`)
-  const v = existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : null
+  let v = existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : null
+  const shape = characterShapes[ch]
+  if (v && shape) {
+    const source = JSON.parse(readFileSync(join(SRC, 'hanzi-writer-data', `${shape.source}.json`), 'utf8'))
+    if (shape.strokes.length !== v.strokes.length || shape.strokes.some((i, pos) => !Number.isInteger(i) || i < 0 || !source.strokes[i] || !source.medians[i] || (pos > 0 && i <= shape.strokes[pos - 1]))) {
+      throw new Error(`Invalid character shape: ${ch}`)
+    }
+    v = { ...v, strokes: shape.strokes.map((i) => source.strokes[i]), medians: shape.strokes.map((i) => source.medians[i]), shapeNote: shape.note }
+  }
   hwCache.set(ch, v)
   return v
 }
