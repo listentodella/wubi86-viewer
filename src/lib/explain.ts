@@ -140,7 +140,7 @@ export function explainChar(ch: string, rec: CharRecord, roots: Record<string, R
   } else if (rec.t === 2) {
     const k = KEYS[full[0]]
     summary.push(rec.component
-      ? `「${ch}」在这里作为偏旁部件展示，位于 ${up(full[0])} 键，不纳入入门成字字根练习。`
+      ? `「${ch}」是可单独输入的偏旁字根，位于 ${up(full[0])} 键，按成字字根规则取码。`
       : `「${ch}」本身就是一个成字字根（位于 ${up(full[0])} 键，区位 ${k.zone}${k.pos}）。`)
     if (parts.some((p) => p.kind === 'pad')) {
       summary.push(`字库编码为 ${up(full)}；它不按“报户口 + 首笔 + 次笔 + 末笔”逐项对应，不能将这些字母当作笔顺名称。`)

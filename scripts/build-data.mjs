@@ -6,7 +6,7 @@ import opentype from 'opentype.js'
 import { loadWubi, loadChars, loadHanziWriter, loadMs, SRC } from './lib/load.mjs'
 import { buildRootModel, rootUnitsOf, segmentChar } from './lib/roots.mjs'
 import { getTutorialTiers } from './lib/tutorial-tiers.mjs'
-import { PRACTICE_CHARACTER_ROOTS, COMPONENT_ROOTS, ROOT_CODING_OVERRIDES } from './lib/character-roots.mjs'
+import { PRACTICE_CHARACTER_ROOTS, COMPONENT_ROOTS, ROOT_CODING_OVERRIDES, TUTORIAL_ROOT_ANSWERS, TUTORIAL_ROOT_RANKS } from './lib/character-roots.mjs'
 
 const OUT = 'public/data'
 rmSync(OUT, { recursive: true, force: true })
@@ -191,17 +191,19 @@ const keyOrder = 'gfdsahjklmtrewqyuiopnbvcx'
 const keynames = tierChars.key
   .slice()
   .sort((a, b) => keyOrder.indexOf(wubi.get(a).code[0]) - keyOrder.indexOf(wubi.get(b).code[0]))
-// 成字字根只练简体，并以网页实际随附的正楷字体覆盖为准，避免系统字体回退。
+// Keep all 99 printed entries in their original frequency order. Never silently shrink the syllabus.
 const zhengkai = JSON.parse(readFileSync('public/fonts/zhengkai-roots.json', 'utf8'))
 const zhengkaiChars = new Set([...zhengkai.chars])
-const syllabus = new Set(PRACTICE_CHARACTER_ROOTS)
-const charRoots = byFreq(tierChars.char.filter((ch) => syllabus.has(ch) && chars.get(ch)?.jianti === ch && zhengkaiChars.has(ch)))
+const charRoots = [...PRACTICE_CHARACTER_ROOTS]
 // Fail the build if any answer, stroke label or animation highlight would disagree.
 for (const ch of charRoots) {
-  const code = wubi.get(ch).code
+  if (!tierChars.char.includes(ch) || chars.get(ch)?.jianti !== ch || !zhengkaiChars.has(ch)) {
+    throw new Error(`Tutorial character root lacks verified simplified data or ZhengKai: ${ch}`)
+  }
+  const code = TUTORIAL_ROOT_ANSWERS[ch]
   const seq = chars.get(ch).strokeSeq
   const take = ROOT_CODING_OVERRIDES[ch]?.take ?? [0, 1, seq.length - 1].slice(0, code.length - 1)
-  if (code !== code[0] + take.map((i) => ' ghtyn'[Number(seq[i])]).join('')
+  if (code !== wubi.get(ch).code || code !== code[0] + take.map((i) => ' ghtyn'[Number(seq[i])]).join('')
     || take.some((i) => i >= (loadHanziWriter(ch)?.strokes.length ?? 0))) {
     throw new Error(`Unverified character-root coding: ${ch} ${code}`)
   }
@@ -210,7 +212,8 @@ const strokes = tierChars.stroke.filter((ch) => '一丨丿丶乙'.includes(ch))
 const tiers = [
   { id: 'keyname', stage: 1, title: '键名汉字', hint: '连按四下所在键（多数输入法可「按一下 + 选 2」）', codeLen: 4, chars: keynames.join('') },
   simple1Tier,
-  { id: 'charroot', stage: 1, title: '成字字根', hint: '只练独立成字的简体字根；报户口 + 首笔 + 次笔 + 末笔，特殊取码可看演示', codeLen: 0, chars: charRoots.join(''), rootKeys: Object.fromEntries(charRoots.map((ch) => [ch, wubi.get(ch).code[0]])), answerCodes: Object.fromEntries(charRoots.map((ch) => [ch, wubi.get(ch).code])) },
+  { id: 'charroot', stage: 1, title: '成字字根', hint: '晓览原表 99 字 · 分区学习，区内按教材字频优先 · 练全码', codeLen: 0, chars: charRoots.join(''), rootKeys: Object.fromEntries(charRoots.map((ch) => [ch, TUTORIAL_ROOT_ANSWERS[ch][0]])), answerCodes: TUTORIAL_ROOT_ANSWERS, rootRanks: TUTORIAL_ROOT_RANKS,
+    chart: { title: '晓览成字字根原表 · 99 字', src: '/practice/charroot-chart.png', alt: '晓览教程99个成字字根及完整编码，按字频逐列排序', width: 1830, height: 1165, caption: '晓览《五笔字型入门指南》 · 书内第 14 页 · 原表截图。逐列从上到下、从左到右，越靠前越要打熟；编码后的数字是原词库候选序号，练习只输入字母。' } },
   { id: 'stroke', stage: 1, title: '单笔画', hint: '报户口 + 该笔画 + LL', codeLen: 0, chars: strokes.join('') },
   { id: 'common500', stage: 2, title: '常用字 500', hint: '字频前 500，按全码作答（反馈里会给出简码）', codeLen: 0, chars: simpleChars.slice(0, 500).join('') },
   simple2Tier,

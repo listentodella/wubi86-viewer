@@ -6,9 +6,10 @@ import { migrateRootGroups, needsConsolidation, nextRootGroup, rootGroupRound, r
 import { rootProgress, useRootLearning } from '../lib/root-progress'
 import { recordTierRound } from '../lib/tier-progress'
 import { CodeDrill } from './CodeDrill'
+import { RootChartPanel } from './RootChartPanel'
 
 type Mode = 'group' | 'review'
-type Order = 'key' | 'random'
+type Order = 'tutorial' | 'random'
 
 const groupLabel = (group: RootGroup) => `${ROOT_ZONES.find((zone) => zone.zone === group.zone)!.name}第 ${group.part} 组`
 
@@ -44,7 +45,7 @@ export function CharRootDrill({ tier, roots, onSearch, nextAction }: Props) {
     }
   }, [])
   // Freeze the question set until a new round starts. Recording a mistake must not change a running round.
-  const [round, setRound] = useState(() => makeRound(tier, 'group', Math.max(0, Math.min(learning.nextGroup, groups.length - 1)), 0, learning.records, now, 'key'))
+  const [round, setRound] = useState(() => makeRound(tier, 'group', Math.max(0, Math.min(learning.nextGroup, groups.length - 1)), 0, learning.records, now, 'tutorial'))
   const startRound = useCallback((mode: Mode, group = round.group, order = round.order) => {
     const startedAt = Date.now()
     setNow(startedAt)
@@ -53,10 +54,10 @@ export function CharRootDrill({ tier, roots, onSearch, nextAction }: Props) {
   }, [tier, round.group, round.id, round.order])
   const draw = useCallback((used: Set<string>) => {
     const remainingCarry = round.carry.filter((ch) => !used.has(ch)).join('')
-    // Review happens separately before the new material. Beginner order follows G F D S A, etc.
+    // Review first, then follow the tutorial's frequency priority within the selected zone.
     const remaining = [...round.chars].filter((ch) => !used.has(ch)).join('')
     const pool = remainingCarry || remaining
-    const chars = remainingCarry || round.mode === 'review' || round.order === 'key' ? [...pool].slice(0, 1).join('') : pool
+    const chars = remainingCarry || round.mode === 'review' || round.order === 'tutorial' ? [...pool].slice(0, 1).join('') : pool
     return tierQuestion({ ...tier, chars }, used)
   }, [tier, round])
 
@@ -78,8 +79,10 @@ export function CharRootDrill({ tier, roots, onSearch, nextAction }: Props) {
           <span className="text-sm text-ink-2 dark:text-white/55">5 个区 · {[...tier.chars].length} 字 · 已练 {completed}/{groups.length} 组</span>
         </div>
         <p className="mt-2 text-sm leading-6 text-ink-2 dark:text-white/55">
-          按横 → 竖 → 撇 → 点 → 折学习，每组最多 12 字、不跨区。默认按键位顺序出题，熟悉后可选组内随机。答对后可查看讲解再继续，也可勾选自动下一题。
+          按晓览原书第 14 页的 99 字完整练习，包含氵、扌、忄等可输入的偏旁字根。保留横 → 竖 → 撇 → 点 → 折五区，每组最多 12 字、不跨区。
         </p>
+        <p className="mt-2 text-sm leading-6 text-ink-2 dark:text-white/55">原表按字频排列，越靠前越要打熟。各区内优先练教材靠前的字，题目显示原表序位；熟悉后可选组内随机。答对后可查看讲解再继续，也可勾选自动下一题。</p>
+        {tier.chart && <details className="mt-3 text-sm"><summary className="cursor-pointer text-cinnabar">查看晓览原表与优先顺序（99 字）</summary><RootChartPanel chart={tier.chart} className="mt-3" /></details>}
         <div role="group" aria-label="成字字根分区" className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-5">
           {ROOT_ZONES.map((zone) => {
             const indices = groups.flatMap((group, index) => group.zone === zone.zone ? [index] : [])
@@ -105,11 +108,12 @@ export function CharRootDrill({ tier, roots, onSearch, nextAction }: Props) {
             >
               <span className="block">{groupLabel(group)}</span>
               <span className="mt-1 block text-xs text-ink-2 dark:text-white/50">{[...group.chars].length} 字{learning.completedGroups.includes(group.chars) ? ' · 已练过' : ''}</span>
+              <span className="mt-2 block font-zhengkai-roots text-lg tracking-wide">{group.chars}</span>
             </button>
           ))}
         </div>
         <div role="group" aria-label="组内出题顺序" className="mt-3 flex flex-wrap gap-2">
-          {([['key', '按键位顺序'], ['random', '组内随机']] as const).map(([order, label]) => (
+          {([['tutorial', '按教材优先级'], ['random', '组内随机']] as const).map(([order, label]) => (
             <button key={order} className={`btn text-sm ${round.order === order ? '!border-cinnabar/50 !bg-cinnabar/10' : ''}`} aria-pressed={round.order === order} onClick={() => startRound('group', round.group, order)}>{label}</button>
           ))}
         </div>
@@ -155,7 +159,7 @@ export function CharRootDrill({ tier, roots, onSearch, nextAction }: Props) {
           questionFont="zheng"
           autoAdvanceDefault={false}
           subtitle={`成字字根 · ${round.mode === 'group' ? groupLabel(currentGroup) : '易错字复习'} · ${tier.hint}`}
-          questionLabel={(q) => `${round.carry.includes(q.text) ? '错题复习' : '本组练习'} · ${rootZone(tier.rootKeys?.[q.text] ?? '')?.name ?? ''}`}
+          questionLabel={(q) => `${round.carry.includes(q.text) ? '错题复习' : '本组练习'} · ${rootZone(tier.rootKeys?.[q.text] ?? '')?.name ?? ''}${tier.rootRanks?.[q.text] ? ` · 教材序位 ${tier.rootRanks[q.text]}/${[...tier.chars].length}` : ''}`}
           mistakeNote="已记入错题池，后续练习会优先复习。"
           options={<span className="text-ink-2 dark:text-white/55">{round.mode === 'group' ? `本组 ${round.base.length} 字＋错字复习 ${round.carry.length} 字` : `易错字复习 ${round.carry.length} 字`} · 共 {[...round.chars].length} 题 · 本轮不重复</span>}
           onAttempt={(q, correct) => { rootProgress.record(q.text, correct); setNow(Date.now()) }}

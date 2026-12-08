@@ -32,10 +32,10 @@ export interface RootLearningState {
   records: Record<string, RootMemory>
   completedGroups: string[]
   nextGroup: number
-  grouping: 'legacy' | 'zones-v1' | 'characters-v2'
+  grouping: 'legacy' | 'zones-v1' | 'characters-v2' | 'tutorial-v3'
 }
 
-export const emptyRootLearning = (): RootLearningState => ({ version: 1, records: {}, completedGroups: [], nextGroup: 0, grouping: 'characters-v2' })
+export const emptyRootLearning = (): RootLearningState => ({ version: 1, records: {}, completedGroups: [], nextGroup: 0, grouping: 'tutorial-v3' })
 
 /** Group by the actual root key, not by a guessed first stroke (e.g. 力 belongs to L / 竖区). */
 export function rootGroups(chars: string, keys: Record<string, string>): RootGroup[] {
@@ -43,7 +43,8 @@ export function rootGroups(chars: string, keys: Record<string, string>): RootGro
   if (unique.some((ch) => !rootZone(keys[ch] ?? ''))) return []
   const groups: RootGroup[] = []
   for (const zone of ROOT_ZONES) {
-    const ordered = [...zone.keys].flatMap((key) => unique.filter((ch) => keys[ch] === key))
+    // The source string follows the tutorial's frequency order; preserve that priority within each zone.
+    const ordered = unique.filter((ch) => zone.keys.includes(keys[ch]))
     const count = Math.ceil(ordered.length / ROOT_GROUP_SIZE)
     let offset = 0
     // Balance the final groups so 25 roots become 9 + 8 + 8, rather than 12 + 12 + 1.
@@ -58,11 +59,11 @@ export function rootGroups(chars: string, keys: Record<string, string>): RootGro
 
 /** Preserve per-root memory and credit new groups only when every root was in a completed old group. */
 export function migrateRootGroups(state: RootLearningState, groups: string[]): RootLearningState {
-  if (state.grouping === 'characters-v2' || !groups.length) return state
+  if (state.grouping === 'tutorial-v3' || !groups.length) return state
   const practised = new Set(state.completedGroups.join(''))
   const completedGroups = groups.filter((group) => [...group].every((ch) => practised.has(ch)))
   const firstIncomplete = groups.findIndex((group) => !completedGroups.includes(group))
-  return { ...state, grouping: 'characters-v2', completedGroups, nextGroup: Math.max(0, firstIncomplete) }
+  return { ...state, grouping: 'tutorial-v3', completedGroups, nextGroup: Math.max(0, firstIncomplete) }
 }
 
 /** A correction after revealing the answer must not call this again for the same question. */
@@ -133,7 +134,7 @@ export function parseRootLearning(raw: string | null): RootLearningState {
         ? [...new Set<string>(value.completedGroups.filter((g: unknown) => typeof g === 'string' && [...g].length > 0 && [...g].length <= ROOT_GROUP_SIZE))]
         : [],
       nextGroup: Number.isSafeInteger(value.nextGroup) && value.nextGroup >= 0 ? value.nextGroup : 0,
-      grouping: value.grouping === 'characters-v2' ? 'characters-v2' : value.grouping === 'zones-v1' ? 'zones-v1' : 'legacy',
+      grouping: ['tutorial-v3', 'characters-v2', 'zones-v1'].includes(value.grouping) ? value.grouping : 'legacy',
     }
   } catch {
     return empty

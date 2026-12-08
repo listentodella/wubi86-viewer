@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { buildParts, explainChar } from '../../src/lib/explain.ts'
 import { charQuestion, tierQuestion } from '../../src/lib/practice.ts'
-import { COMPONENT_ROOTS, PRACTICE_CHARACTER_ROOTS } from '../lib/character-roots.mjs'
+import { PRACTICE_CHARACTER_ROOTS, TUTORIAL_ROOT_ENTRIES, TUTORIAL_ROOT_ANSWERS, TUTORIAL_ROOT_RANKS } from '../lib/character-roots.mjs'
 
 const read = (path) => JSON.parse(readFileSync(new URL(`../../public/data/${path}`, import.meta.url), 'utf8'))
 const record = (ch) => read(`c/${(ch.codePointAt(0) >> 4).toString(16)}.json`)[ch]
@@ -13,14 +13,39 @@ const originalFetch = globalThis.fetch
 globalThis.fetch = async (url) => new Response(JSON.stringify(read(String(url).replace(/^\/data\//, '').split('?')[0])), { headers: { 'content-type': 'application/json' } })
 test.after(() => { globalThis.fetch = originalFetch })
 
-test('入门成字字根白名单排除偏旁形态，保留独立用字与全部查询资料', () => {
-  assert.equal(new Set(tier.chars).size, 69)
-  assert.deepEqual(new Set(tier.chars), new Set(PRACTICE_CHARACTER_ROOTS))
-  for (const ch of COMPONENT_ROOTS) assert(!tier.chars.includes(ch), ch)
-  for (const ch of '虍氵扌宀忄') assert(record(ch), `${ch} still available in reference`)
-  for (const ch of '止力乃方戈戋廿幺乂') assert(tier.chars.includes(ch), ch)
+test('完整保留晓览99字及原表字频顺序，恢复教材偏旁，排除表外字', () => {
+  const columns = ['了上也用方小心三文十手', '力二门由几西己四五马儿', '干车士八早石六九七广古',
+    '止巴雨耳米刀丁乃厂川贝', '辛甲竹寸虫羽尸曰夕斤戈', '卜弓犬巳匕廿皿囗臼弋孑',
+    '氵豕艹钅亻扌辶忄宀阝廴', '讠彳戋廾刂厶匚冫彡疒灬', '攵彐巛夂卩勹凵冖冂亠丬']
+  assert.equal(new Set(tier.chars).size, 99)
+  assert.equal(tier.chars, columns.join(''))
+  assert.equal(tier.chars, PRACTICE_CHARACTER_ROOTS)
+  assert.deepEqual(tier.answerCodes, TUTORIAL_ROOT_ANSWERS)
+  assert.deepEqual(tier.rootRanks, TUTORIAL_ROOT_RANKS)
+  for (const [index, ch] of [...tier.chars].entries()) assert.equal(tier.rootRanks[ch], index + 1)
+  for (const ch of '氵扌宀忄') {
+    assert(tier.chars.includes(ch), ch)
+    assert(!explainChar(ch, record(ch), roots).summary.some((s) => s.includes('不纳入')), ch)
+  }
+  for (const ch of '虍幺乂馬車門貝') assert(!tier.chars.includes(ch), ch)
+  for (const ch of '虍幺乂') assert(record(ch), `${ch} still available in reference`)
   const source = new Map(readFileSync(new URL('../../data-src/data-chars.tsv', import.meta.url), 'utf8').split('\n').slice(1).map((line) => { const f = line.split('\t'); return [f[1], f] }))
   for (const ch of tier.chars) assert.equal(source.get(ch)[3], ch, `${ch} simplified`)
+})
+
+test('教材候选序号与字母编码分开保存，原表图片可核对完整99字', async () => {
+  for (const [ch, rank] of [['寸', 2], ['巳', 2], ['皿', 2], ['囗', 3], ['阝', 3], ['讠', 2], ['卩', 2], ['凵', 4]]) {
+    const entry = TUTORIAL_ROOT_ENTRIES.find((e) => e.char === ch)
+    assert.equal(entry.candidate, rank, ch)
+    const q = await tierQuestion({ ...tier, chars: ch }, new Set())
+    assert.equal(q.code, entry.code)
+    assert.match(q.code, /^[a-y]{3,4}$/)
+  }
+  const image = readFileSync(new URL(`../../public${tier.chart.src}`, import.meta.url))
+  assert.equal(image.readUInt32BE(16), tier.chart.width)
+  assert.equal(image.readUInt32BE(20), tier.chart.height)
+  assert.match(tier.chart.caption, /晓览.*第 14 页/)
+  assert.match(tier.chart.alt, /99/)
 })
 
 test('每题按86全码作答；完整题库的编码、笔画名、动画高亮逐项相符', async () => {
@@ -81,14 +106,14 @@ test('虍按虎头前四笔H、七A、折杂合识别码V拆分，三键都有�
   assert(!tier.chars.includes('虍'))
 })
 
-test('特殊取码提示覆盖六个入门例外，普通字和简码题不误报', async () => {
+test('特殊取码提示覆盖含忄在内的七个教材例外，普通字和简码题不误报', async () => {
   const marked = []
   for (const ch of tier.chars) {
     const q = await tierQuestion({ ...tier, chars: ch }, new Set())
     if (q.codingNote) marked.push(ch)
     assert.equal(q.codingNote, record(ch).rootCoding?.note, ch)
   }
-  assert.deepEqual(new Set(marked), new Set('止方力乃戈戋'))
+  assert.deepEqual(new Set(marked), new Set('止方力乃戈戋忄'))
   assert((await charQuestion('止')).codingNote)
   assert.equal((await charQuestion('五')).codingNote, undefined)
   const shorthand = await tierQuestion({ ...tier, chars: '方', codeLen: 2, answerCodes: { 方: 'yy' } }, new Set())

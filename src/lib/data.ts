@@ -12,7 +12,7 @@ export interface CharRecord {
   full?: string
   /** 0 normal, 1 key-name root, 2 character root, 3 single stroke */
   t?: number
-  /** Component form retained for reference, excluded from beginner character-root practice. */
+  /** Component shape; some (氵、扌、忄) are character roots in the tutorial. */
   component?: boolean
   /** Wubi coding order mapped to modern handwriting stroke indices. */
   rootCoding?: { take: number[]; note: string }
@@ -86,6 +86,8 @@ export interface PracticeTier {
   answerCodes?: Record<string, string>
   /** Actual key of each character root, used for beginner practice by keyboard zone. */
   rootKeys?: Record<string, string>
+  /** Position in the original tutorial's frequency-ordered 99-character table. */
+  rootRanks?: Record<string, number>
   chart?: PracticeChartInfo
 }
 
@@ -97,7 +99,7 @@ export interface TiersFile {
 // Bump when the data format changes so cached shards from older builds are not reused.
 // 也应在数据内容修正时 bump：SW 运行时缓存与 _headers 都按完整 URL（含 ?v=）存取，
 // 不 bump 则旧内容可能被 HTTP/SW 缓存兜住最长 24 小时。
-const DATA_VERSION = 12
+const DATA_VERSION = 13
 const cache = new Map<string, Promise<unknown>>()
 
 function fetchJson<T>(path: string): Promise<T> {

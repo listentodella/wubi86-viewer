@@ -72,6 +72,15 @@ test('成字、拆分和识别码示例编码与现有86完整编码数据一致
   }
 })
 
+test('成字字根遵循99字原表与字频优先级，明确包含偏旁和本站五区安排', () => {
+  const text = JSON.stringify(chapter('character-types'))
+  assert.match(text, /99 个成字字根/)
+  assert.match(text, /氵、扌、忄/)
+  assert.match(text, /越靠前越要打熟/)
+  assert.match(text, /各区内保留教材优先顺序/)
+  assert.match(JSON.stringify(chapter('practice')), /五区分组与错题复习是本站安排/)
+})
+
 test('起步路线与章节按钮均能直接进入有效练习项目', () => {
   assert.deepEqual(GUIDE_STEPS.map((step) => step.action.mode), ['tier', 'simple1', 'simple2'])
   const actions = [...GUIDE_STEPS.map((step) => step.action), ...GUIDE_CHAPTERS.flatMap((item) => item.actions ?? [])]

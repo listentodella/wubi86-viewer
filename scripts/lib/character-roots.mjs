@@ -1,8 +1,20 @@
-// An explicit beginner syllabus, not the source dictionary's broad char_unit flag.
-// That flag also includes component shapes such as 虍、氵、扌、宀.
-// Keep these shapes in the reference data, but do not ask beginners to type them
-// as independent characters. Font coverage and simplified-form checks still apply.
-export const PRACTICE_CHARACTER_ROOTS = '五戋二十士干雨寸三石古厂犬西丁七戈弋廿上止卜早虫曰川力车四甲皿由几贝竹手斤用乃豕八儿夕乂方文广门六辛小米心己羽尸巳了也耳孑九刀臼马巴弓匕幺'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+
+// Transcribed from 晓览, printed p.14: read each column top to bottom, then left to right.
+// Component forms such as 氵、扌、忄 are explicitly included in the printed 99-entry table.
+const tutorial = JSON.parse(readFileSync(new URL('../../data-src/tutorial-character-roots.json', import.meta.url), 'utf8'))
+export const TUTORIAL_ROOT_SOURCE = tutorial.source
+export const TUTORIAL_ROOT_ENTRIES = tutorial.columns.flat().map(([char, printed], index) => {
+  const match = printed.match(/^([a-y]{3,4})([2-9])?$/)
+  assert(match && [...char].length === 1, `Invalid tutorial character root: ${char} ${printed}`)
+  return { char, code: match[1], candidate: Number(match[2] ?? 1), rank: index + 1 }
+})
+assert.equal(TUTORIAL_ROOT_ENTRIES.length, 99)
+assert.equal(new Set(TUTORIAL_ROOT_ENTRIES.map((entry) => entry.char)).size, 99)
+export const PRACTICE_CHARACTER_ROOTS = TUTORIAL_ROOT_ENTRIES.map((entry) => entry.char).join('')
+export const TUTORIAL_ROOT_ANSWERS = Object.fromEntries(TUTORIAL_ROOT_ENTRIES.map(({ char, code }) => [char, code]))
+export const TUTORIAL_ROOT_RANKS = Object.fromEntries(TUTORIAL_ROOT_ENTRIES.map(({ char, rank }) => [char, rank]))
 
 export const COMPONENT_ROOTS = new Set('囗彳攵厶匚讠巛冂勹廾冫卄罒爫廴覀艹凵卩阝㔾彡虍氵刂忄灬宀辶冖钅扌夂丬丷疒彐亻亠匸氺朩䒑镸龶龵癶釒糹訁')
 
@@ -16,5 +28,5 @@ export const ROOT_CODING_OVERRIDES = {
   乃: { take: [1, 0], note: '86 五笔取撇、折；现代书写先折后撇。按 E 报户口后输入 TN，全码 ETN，只有两笔，不再重复取末笔。' },
   戈: { take: [0, 1, 2], note: '86 五笔取横、折、撇，对应书写第 1、2、3 笔；取码末笔按撇 T，不取现代书写最后一点，全码 AGNT。' },
   戋: { take: [0, 1, 3], note: '86 五笔取横、横、撇，对应书写第 1、2、4 笔；取码末笔按撇 T，不取现代书写最后一点，全码 GGGT。' },
-  忄: { take: [0, 2, 1], note: '86 五笔取点、竖、点，对应书写第 1、3、2 笔；现代笔顺是点、点、竖。该偏旁不纳入入门成字字根练习。' },
+  忄: { take: [0, 2, 1], note: '86 五笔取点、竖、点，对应书写第 1、3、2 笔；现代笔顺是点、点、竖。该偏旁在晓览原书的成字字根表中。' },
 }
