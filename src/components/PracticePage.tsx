@@ -1,4 +1,5 @@
-import type { PracticeMode } from '../lib/practice-mode'
+import { practiceHref, type PracticeMode } from '../lib/practice-mode'
+import { AppLink } from './AppLink'
 import type { RootInfo } from '../lib/data'
 import { PassageDrill } from './PassageDrill'
 import { RandomDrill } from './RandomDrill'
@@ -26,9 +27,11 @@ interface PracticePageProps {
   mode: PracticeMode
   onModeChange: (mode: PracticeMode) => void
   onGuide: () => void
+  tierId: string
+  onTierChange: (id: string) => void
 }
 
-export function PracticePage({ roots, onSearch, mode, onModeChange, onGuide }: PracticePageProps) {
+export function PracticePage({ roots, onSearch, mode, onModeChange, onGuide, tierId, onTierChange }: PracticePageProps) {
 
   return (
     <div className="space-y-5">
@@ -40,11 +43,11 @@ export function PracticePage({ roots, onSearch, mode, onModeChange, onGuide }: P
           </div>
           <div role="group" aria-label="练习项目" className="ml-auto flex max-w-full flex-wrap gap-1 rounded-2xl bg-black/5 p-1 text-sm dark:bg-white/10 sm:rounded-full">
             {MODES.map(([m, label]) => (
-              <button
+              <AppLink
                 key={m}
-                onClick={() => onModeChange(m)}
-                type="button"
-                aria-pressed={mode === m}
+                href={practiceHref(m)}
+                onNavigate={() => onModeChange(m)}
+                aria-current={mode === m ? 'page' : undefined}
                 className={`min-h-9 rounded-full px-3 py-1.5 transition ${
                   mode === m
                     ? 'bg-ink text-paper dark:bg-white dark:text-black'
@@ -57,7 +60,7 @@ export function PracticePage({ roots, onSearch, mode, onModeChange, onGuide }: P
                   </span>
                 )}
                 {label}
-              </button>
+              </AppLink>
             ))}
           </div>
         </div>
@@ -79,12 +82,13 @@ export function PracticePage({ roots, onSearch, mode, onModeChange, onGuide }: P
           focusTierId={mode}
           nextPractice={{
             label: mode === 'simple1' ? '二级简码' : '分级练习',
+            href: practiceHref(mode === 'simple1' ? 'simple2' : 'tier'),
             onClick: () => onModeChange(mode === 'simple1' ? 'simple2' : 'tier'),
           }}
         />
       )}
       {mode === 'random' && <RandomDrill roots={roots} onSearch={onSearch} />}
-      {mode === 'tier' && <TierDrill roots={roots} onSearch={onSearch} />}
+      {mode === 'tier' && <TierDrill roots={roots} onSearch={onSearch} selectedTierId={tierId} onTierChange={onTierChange} />}
       {mode === 'follow' && <PassageDrill onSearch={onSearch} />}
 
       <section className="card p-5 text-sm leading-7">
@@ -101,7 +105,7 @@ export function PracticePage({ roots, onSearch, mode, onModeChange, onGuide }: P
           <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-2 dark:text-white/60">
             <li>一级简码只打 1 码，二级简码只打 2 码；按原书指定编码判定，不需要输入全码。</li>
             <li>输满自动判定，本练习无需额外按空格；实际使用五笔输入法时，简码后需按空格上屏。</li>
-            <li>{mode === 'simple1' ? '一轮练完全部 25 字' : '一轮 10 题'}，答对自动进入下一题；「看答案」计为错题，完成后可进入下一步。</li>
+            <li>{mode === 'simple1' ? '一轮练完全部 25 字' : '一轮 10 题'}，可勾选答对自动下一题；「看答案」计为错题，完成后可进入下一步。</li>
             <li>一级练 25 字，二级优先练教材的 424 个常用纯二简；最佳正确率和轮次只保存在本机浏览器。</li>
           </ul>
         )}

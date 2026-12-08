@@ -1,3 +1,4 @@
+import { SearchLink } from './AppLink'
 import { useEffect, useState } from 'react'
 import type { RootInfo } from '../lib/data'
 import { KEYS, KEYBOARD_ROWS, ZONE_NAMES } from '../lib/keys'
@@ -140,9 +141,9 @@ export function RootsPage({
               </div>
               <div className="mt-1 text-ink-2 dark:text-white/60">助记词：{KEYS[sel].mnemonic}</div>
             </div>
-            <button className="btn ml-auto" onClick={() => onSearch(sel)}>
+            <SearchLink className="btn ml-auto" query={sel} onSearch={onSearch}>
               查看 {sel.toUpperCase()} 键候选 →
-            </button>
+            </SearchLink>
           </div>
           <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
             <div className="flex flex-wrap gap-2">

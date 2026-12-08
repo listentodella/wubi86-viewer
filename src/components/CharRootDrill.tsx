@@ -1,3 +1,4 @@
+import { SearchLink } from './AppLink'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { PracticeTier, RootInfo } from '../lib/data'
 import { accuracy, tierQuestion } from '../lib/practice'
@@ -77,7 +78,7 @@ export function CharRootDrill({ tier, roots, onSearch, nextAction }: Props) {
           <span className="text-sm text-ink-2 dark:text-white/55">5 个区 · {[...tier.chars].length} 字 · 已练 {completed}/{groups.length} 组</span>
         </div>
         <p className="mt-2 text-sm leading-6 text-ink-2 dark:text-white/55">
-          按横 → 竖 → 撇 → 点 → 折学习，每组最多 12 字、不跨区。默认按键位顺序出题，熟悉后可选组内随机。
+          按横 → 竖 → 撇 → 点 → 折学习，每组最多 12 字、不跨区。默认按键位顺序出题，熟悉后可选组内随机。答对后可查看讲解再继续，也可勾选自动下一题。
         </p>
         <div role="group" aria-label="成字字根分区" className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-5">
           {ROOT_ZONES.map((zone) => {
@@ -131,11 +132,11 @@ export function CharRootDrill({ tier, roots, onSearch, nextAction }: Props) {
               {reviewed.map((ch) => {
                 const record = learning.records[ch]
                 return (
-                  <button key={ch} className="rounded-xl border border-black/10 px-3 py-2 text-left dark:border-white/15" onClick={() => onSearch(ch)} title={`查看「${ch}」的取码讲解`}>
+                  <SearchLink key={ch} className="rounded-xl border border-black/10 px-3 py-2 text-left dark:border-white/15" query={ch} onSearch={onSearch} title={`查看「${ch}」的取码讲解`}>
                     <span className="font-zhengkai-roots text-2xl">{ch}</span>
                     <span className="ml-2 text-xs">{rootZone(tier.rootKeys?.[ch] ?? '')?.name} · 错 {record.errors}/{record.attempts} 次 · {Math.round(record.errors / record.attempts * 100)}%</span>
                     <span className="mt-1 block text-xs">{needsConsolidation(record) ? `连续答对 ${record.streak}/3` : '已巩固'} · {record.dueAt <= now ? '待复习' : '已安排复习'}</span>
-                  </button>
+                  </SearchLink>
                 )
               })}
             </div>
@@ -152,6 +153,7 @@ export function CharRootDrill({ tier, roots, onSearch, nextAction }: Props) {
           total={[...round.chars].length}
           draw={draw}
           questionFont="zheng"
+          autoAdvanceDefault={false}
           subtitle={`成字字根 · ${round.mode === 'group' ? groupLabel(currentGroup) : '易错字复习'} · ${tier.hint}`}
           questionLabel={(q) => `${round.carry.includes(q.text) ? '错题复习' : '本组练习'} · ${rootZone(tier.rootKeys?.[q.text] ?? '')?.name ?? ''}`}
           mistakeNote="已记入错题池，后续练习会优先复习。"

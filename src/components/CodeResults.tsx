@@ -1,3 +1,4 @@
+import { SearchLink } from './AppLink'
 import { useEffect, useState, type ReactNode } from 'react'
 import { getCodeShard, type RootInfo } from '../lib/data'
 import { KEYS, ZONE_NAMES } from '../lib/keys'
@@ -108,12 +109,12 @@ export function CodeResults({ code, roots, onSearch, renderChar }: Props) {
               <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
                 {res.more.slice(0, MAX_MORE).map(([c, words]) => (
                   <div key={c} className="flex min-w-0 items-baseline gap-3">
-                    <button
+                    <SearchLink
                       className="w-12 shrink-0 text-left font-mono text-sm text-cinnabar hover:underline dark:text-[#ff8a7a]"
-                      onClick={() => onSearch(c)}
+                      query={c} onSearch={onSearch}
                     >
                       {c}
-                    </button>
+                    </SearchLink>
                     <div className="min-w-0 truncate">
                       <Candidates words={words.slice(0, 6)} onSearch={onSearch} />
                     </div>
@@ -132,16 +133,16 @@ function Candidates({ words, onSearch, big }: { words: string[]; onSearch: (q: s
   return (
     <span className={`inline-flex flex-wrap gap-y-1.5 ${big ? 'gap-x-4' : 'gap-x-2.5'}`}>
       {words.map((w, i) => (
-        <button
+        <SearchLink
           key={w + i}
-          onClick={() => onSearch(w)}
+          query={w} onSearch={onSearch}
           className={`group inline-flex items-baseline gap-1 rounded-lg transition hover:text-cinnabar dark:hover:text-[#ff8a7a] ${
             big ? 'px-1.5 py-0.5 text-2xl' : 'text-base'
           }`}
         >
           <span className={`font-mono text-ink-2/60 dark:text-white/30 ${big ? 'text-xs' : 'text-[10px]'}`}>{i + 1}</span>
           <span className="font-kai">{w}</span>
-        </button>
+        </SearchLink>
       ))}
     </span>
   )

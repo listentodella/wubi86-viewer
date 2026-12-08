@@ -1,3 +1,6 @@
+import { AppLink } from './AppLink'
+import { pageHref } from '../lib/navigation'
+
 export type Page = 'search' | 'roots' | 'guide' | 'review' | 'practice'
 
 const TABS: [Page, string, string][] = [
@@ -9,7 +12,7 @@ const TABS: [Page, string, string][] = [
 ]
 
 /** Bottom tab bar for phones; the header keeps only the utility buttons there. */
-export function BottomNav({ page, onNavigate }: { page: Page; onNavigate: (p: Page) => void }) {
+export function BottomNav({ page, searchQuery = '', onNavigate }: { page: Page; searchQuery?: string; onNavigate: (p: Page) => void }) {
   return (
     <nav
       aria-label="主导航"
@@ -20,10 +23,10 @@ export function BottomNav({ page, onNavigate }: { page: Page; onNavigate: (p: Pa
         {TABS.map(([p, glyph, label]) => {
           const active = page === p
           return (
-            <button
+            <AppLink
               key={p}
-              type="button"
-              onClick={() => onNavigate(p)}
+              href={pageHref(p, p === 'search' ? searchQuery : '')}
+              onNavigate={() => onNavigate(p)}
               aria-current={active ? 'page' : undefined}
               className={`flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 py-1 text-[11px] transition ${
                 active ? 'text-cinnabar' : 'text-ink-2/80 dark:text-white/50'
@@ -31,7 +34,7 @@ export function BottomNav({ page, onNavigate }: { page: Page; onNavigate: (p: Pa
             >
               <span className={`font-kai text-xl leading-none ${active ? '' : 'opacity-70'}`}>{glyph}</span>
               <span>{label}</span>
-            </button>
+            </AppLink>
           )
         })}
       </div>

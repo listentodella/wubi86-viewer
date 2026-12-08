@@ -14,14 +14,14 @@ const NOW = 1_800_000_000_000
 const DAY = 86_400_000
 const wrong = (when = NOW) => updateRootMemory(undefined, false, when)
 
-test('108个正楷简体字根按横竖撇点折分11小组，各组不跨区、最多12字且完整覆盖', () => {
-  assert.equal(groups.length, 11)
-  assert.deepEqual(groups.map((group) => [...group].length), [12, 12, 10, 10, 10, 9, 10, 10, 9, 8, 8])
+test('69个入门成字字根按五区分8小组，各组不跨区、最多12字且完整覆盖', () => {
+  assert.equal(groups.length, 8)
+  assert.deepEqual(groups.map((group) => [...group].length), [10, 9, 8, 7, 10, 8, 9, 8])
   assert.deepEqual(new Set(groups.join('')), new Set(tier.chars))
-  assert.equal(new Set(groups.join('')).size, 108)
+  assert.equal(new Set(groups.join('')).size, 69)
   assert.deepEqual(rootGroups(tier.chars, tier.rootKeys), zonedGroups)
   for (const group of zonedGroups) for (const ch of group.chars) assert.equal(rootZone(tier.rootKeys[ch]).zone, group.zone)
-  assert.deepEqual(ROOT_ZONES.map((zone) => zonedGroups.filter((group) => group.zone === zone.zone).reduce((n, group) => n + [...group.chars].length, 0)), [24, 20, 19, 20, 25])
+  assert.deepEqual(ROOT_ZONES.map((zone) => zonedGroups.filter((group) => group.zone === zone.zone).reduce((n, group) => n + [...group.chars].length, 0)), [19, 15, 10, 8, 17])
   const font = new Set(JSON.parse(readFileSync(new URL('../../public/fonts/zhengkai-roots.json', import.meta.url), 'utf8')).chars)
   for (const ch of groups.join('')) assert(font.has(ch), ch)
   for (const ch of '釒貝馬車糹門訁匸氺朩䒑镸龶龵癶') assert(!tier.chars.includes(ch), ch)
@@ -48,21 +48,21 @@ test('键位数据缺失时不悄悄漏字或恢复混区，重复字只计一�
   assert.equal(rootZone(''), undefined)
 })
 
-test('新用户每组12题；下一组保留12字，最多额外带4个错字且不重复', () => {
+test('保留本组全部字，最多额外带4个错字且不重复', () => {
   const first = rootGroupRound(tier.chars, groups[0], {}, NOW)
-  assert.equal(first.base.length, 12)
+  assert.equal(first.base.length, groups[0].length)
   assert.equal(first.carry.length, 0)
   const records = Object.fromEntries([...groups[0]].slice(0, 6).map((ch) => [ch, wrong()]))
   const next = rootGroupRound(tier.chars, groups[1], records, NOW)
-  assert.equal(next.base.length, 12)
+  assert.equal(next.base.length, groups[1].length)
   assert.equal(next.carry.length, 4)
-  assert.equal(new Set(next.chars).size, 16)
+  assert.equal(new Set(next.chars).size, groups[1].length + 4)
   assert([...groups[1]].every((ch) => next.chars.includes(ch)))
   assert(next.carry.every((ch) => records[ch]?.errors === 1))
   assert.equal(rootReviewCandidates(tier.chars, records, NOW).length, 6, '未带入的错字仍留在池中')
   const replay = rootGroupRound(tier.chars, groups[0], records, NOW)
   assert.equal(replay.carry.length, 0, '本组错字不重复带入')
-  assert.equal([...replay.chars].length, 12)
+  assert.equal([...replay.chars].length, groups[0].length)
 })
 
 test('只有错过的字进入错题池；错误率高的优先，不混入其他题库的字', () => {
@@ -158,6 +158,22 @@ test('旧版九组迁移保留逐字错题、复习时间；按完整覆盖迁�
 test('记录序列化后可恢复错误率、复习时间和分组位置', () => {
   const state = { ...emptyRootLearning(), records: { '用': wrong() }, completedGroups: [groups[0]], nextGroup: 1 }
   assert.deepEqual(parseRootLearning(JSON.stringify(state)), state)
+})
+
+test('旧五区题库移除偏旁后重新映射完成组；保留旧错题但不再抽被移除的偏旁', () => {
+  const old = parseRootLearning(JSON.stringify({
+    version: 1, grouping: 'zones-v1', nextGroup: 10,
+    completedGroups: ['五戋二十士干雨寸三石古厂', '犬西丁覀七戈弋廿匚廾卄艹'],
+    records: { '虍': wrong(), '止': wrong() },
+  }))
+  const migrated = migrateRootGroups(old, groups)
+  assert.deepEqual(migrated.records, old.records)
+  assert.deepEqual(migrated.completedGroups, groups.slice(0, 2))
+  assert.equal(migrated.nextGroup, 2)
+  assert.equal(migrated.grouping, 'characters-v2')
+  assert.deepEqual(rootReviewCandidates(tier.chars, migrated.records, NOW), ['止'])
+  assert(!rootGroupRound(tier.chars, groups[0], migrated.records, NOW).chars.includes('虍'))
+  assert.equal(migrateRootGroups(migrated, groups), migrated)
 })
 
 test('损坏、旧版或不合法的本地记录不影响继续练习', () => {

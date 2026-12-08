@@ -32,10 +32,10 @@ export interface RootLearningState {
   records: Record<string, RootMemory>
   completedGroups: string[]
   nextGroup: number
-  grouping: 'legacy' | 'zones-v1'
+  grouping: 'legacy' | 'zones-v1' | 'characters-v2'
 }
 
-export const emptyRootLearning = (): RootLearningState => ({ version: 1, records: {}, completedGroups: [], nextGroup: 0, grouping: 'zones-v1' })
+export const emptyRootLearning = (): RootLearningState => ({ version: 1, records: {}, completedGroups: [], nextGroup: 0, grouping: 'characters-v2' })
 
 /** Group by the actual root key, not by a guessed first stroke (e.g. 力 belongs to L / 竖区). */
 export function rootGroups(chars: string, keys: Record<string, string>): RootGroup[] {
@@ -58,11 +58,11 @@ export function rootGroups(chars: string, keys: Record<string, string>): RootGro
 
 /** Preserve per-root memory and credit new groups only when every root was in a completed old group. */
 export function migrateRootGroups(state: RootLearningState, groups: string[]): RootLearningState {
-  if (state.grouping === 'zones-v1' || !groups.length) return state
+  if (state.grouping === 'characters-v2' || !groups.length) return state
   const practised = new Set(state.completedGroups.join(''))
   const completedGroups = groups.filter((group) => [...group].every((ch) => practised.has(ch)))
   const firstIncomplete = groups.findIndex((group) => !completedGroups.includes(group))
-  return { ...state, grouping: 'zones-v1', completedGroups, nextGroup: Math.max(0, firstIncomplete) }
+  return { ...state, grouping: 'characters-v2', completedGroups, nextGroup: Math.max(0, firstIncomplete) }
 }
 
 /** A correction after revealing the answer must not call this again for the same question. */
@@ -133,7 +133,7 @@ export function parseRootLearning(raw: string | null): RootLearningState {
         ? [...new Set<string>(value.completedGroups.filter((g: unknown) => typeof g === 'string' && [...g].length > 0 && [...g].length <= ROOT_GROUP_SIZE))]
         : [],
       nextGroup: Number.isSafeInteger(value.nextGroup) && value.nextGroup >= 0 ? value.nextGroup : 0,
-      grouping: value.grouping === 'zones-v1' ? 'zones-v1' : 'legacy',
+      grouping: value.grouping === 'characters-v2' ? 'characters-v2' : value.grouping === 'zones-v1' ? 'zones-v1' : 'legacy',
     }
   } catch {
     return empty

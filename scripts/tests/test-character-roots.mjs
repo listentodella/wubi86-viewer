@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import { buildParts, explainChar } from '../../src/lib/explain.ts'
+import { tierQuestion } from '../../src/lib/practice.ts'
+import { COMPONENT_ROOTS, PRACTICE_CHARACTER_ROOTS } from '../lib/character-roots.mjs'
+
+const read = (path) => JSON.parse(readFileSync(new URL(`../../public/data/${path}`, import.meta.url), 'utf8'))
+const record = (ch) => read(`c/${(ch.codePointAt(0) >> 4).toString(16)}.json`)[ch]
+const roots = read('roots.json')
+const tier = read('tiers.json').tiers.find((t) => t.id === 'charroot')
+const originalFetch = globalThis.fetch
+globalThis.fetch = async (url) => new Response(JSON.stringify(read(String(url).replace(/^\/data\//, '').split('?')[0])), { headers: { 'content-type': 'application/json' } })
+test.after(() => { globalThis.fetch = originalFetch })
+
+test('入门成字字根白名单排除偏旁形态，保留独立用字与全部查询资料', () => {
+  assert.equal(new Set(tier.chars).size, 69)
+  assert.deepEqual(new Set(tier.chars), new Set(PRACTICE_CHARACTER_ROOTS))
+  for (const ch of COMPONENT_ROOTS) assert(!tier.chars.includes(ch), ch)
+  for (const ch of '虍氵扌宀忄') assert(record(ch), `${ch} still available in reference`)
+  for (const ch of '止力乃方戈戋廿幺乂') assert(tier.chars.includes(ch), ch)
+  const source = new Map(readFileSync(new URL('../../data-src/data-chars.tsv', import.meta.url), 'utf8').split('\n').slice(1).map((line) => { const f = line.split('\t'); return [f[1], f] }))
+  for (const ch of tier.chars) assert.equal(source.get(ch)[3], ch, `${ch} simplified`)
+})
+
+test('每题按86全码作答；完整题库的编码、笔画名、动画高亮逐项相符', async () => {
+  for (const ch of tier.chars) {
+    const rec = record(ch)
+    const q = await tierQuestion({ ...tier, chars: ch }, new Set())
+    assert.equal(q.code, rec.full, ch)
+    const parts = buildParts(rec, roots)
+    assert.equal(parts.map((p) => p.letter).join(''), q.code, ch)
+    for (const p of parts.slice(1)) {
+      assert.equal(p.kind, 'stroke', ch)
+      assert.equal(p.strokes.length, 1, ch)
+      const index = p.strokes[0], type = Number(rec.ss[index])
+      assert(index >= 0 && index < rec.s.length, ch)
+      assert.equal(p.letter, ' ghtyn'[type], `${ch} ${p.label}`)
+      assert(p.label.endsWith(`·${['', '横', '竖', '撇', '点', '折'][type]}`), ch)
+    }
+  }
+  assert.equal((await tierQuestion({ ...tier, chars: '方' }, new Set())).code, 'yygn', 'do not replace full code with YY')
+})
+
+test('止等六字的取码映射保持现代书写笔顺不变，并给出明确例外说明', () => {
+  const cases = [
+    ['止', 'hhhg', '2121', [0, 2, 3]], ['方', 'yygn', '4153', [0, 1, 2]],
+    ['力', 'ltn', '53', [1, 0]], ['乃', 'etn', '53', [1, 0]],
+    ['戈', 'agnt', '1534', [0, 1, 2]], ['戋', 'gggt', '11534', [0, 1, 3]],
+  ]
+  for (const [ch, code, ss, indices] of cases) {
+    const rec = record(ch), ex = explainChar(ch, rec, roots)
+    assert.equal(ex.full, code)
+    assert.equal(rec.ss, ss)
+    assert.deepEqual(ex.parts.slice(1).flatMap((p) => p.strokes), indices)
+    assert(ex.summary.some((line) => line.startsWith('取码提示：') && line.includes('现代')))
+    const paths = JSON.parse(readFileSync(new URL(`../../data-src/hanzi-writer-data/${ch}.json`, import.meta.url), 'utf8')).strokes
+    assert.deepEqual(rec.s, paths, `${ch}: never reorder handwriting to fit Wubi`)
+  }
+  assert.equal(buildParts(record('止'), roots)[2].label, '取码次笔·竖')
+})
+
+test('虍的HAV不能套成首笔次笔，查询说明明确标注偏旁', () => {
+  const ex = explainChar('虍', record('虍'), roots)
+  assert(ex.summary.some((s) => s.includes('偏旁部件')))
+  assert(!ex.summary.some((s) => s.includes('本身就是一个成字字根')))
+  assert(ex.parts.slice(1).every((p) => p.kind === 'pad' && p.strokes.length === 0))
+})

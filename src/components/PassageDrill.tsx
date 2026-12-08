@@ -1,3 +1,4 @@
+import { SearchLink } from './AppLink'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getTiers, type PracticeTier } from '../lib/data'
 import {
@@ -278,15 +279,15 @@ export function PassageDrill({ onSearch }: { onSearch: (q: string) => void }) {
               <h4 className="text-sm font-medium text-ink-2 dark:text-white/55">需要复习的字（点开查看拆解）</h4>
               <div className="mt-2 flex flex-wrap gap-2">
                 {wrongChars.slice(0, 24).map((ch) => (
-                  <button
+                  <SearchLink
                     key={ch}
-                    onClick={() => onSearch(ch)}
+                    query={ch} onSearch={onSearch}
                     title={`查看「${ch}」的五笔拆解`}
                     className="flex flex-col items-center rounded-xl border border-black/10 px-2.5 py-1 transition hover:border-cinnabar/50 dark:border-white/15"
                   >
                     <span className="font-kai text-2xl leading-tight">{ch}</span>
                     <span className="text-[10px] text-ink-2/60 dark:text-white/35">详解</span>
-                  </button>
+                  </SearchLink>
                 ))}
               </div>
             </div>

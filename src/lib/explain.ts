@@ -1,5 +1,5 @@
 import type { CharRecord, RootInfo } from './data'
-import { KEYS, STROKE_KEYS, STROKE_NAMES, STRUCT_NAMES, ZONE_NAMES, keyAt } from './keys'
+import { KEYS, STROKE_KEYS, STROKE_NAMES, STRUCT_NAMES, ZONE_NAMES, keyAt } from './keys.ts'
 
 export type PartKind = 'root' | 'keyname' | 'charroot' | 'stroke' | 'id' | 'pad'
 
@@ -64,12 +64,18 @@ export function buildParts(rec: CharRecord, roots: Record<string, RootInfo>): Co
     case 1:
       return [...full].map((letter) => ({ letter, kind: 'keyname', glyph: r[0], strokes: all, label: '键名', color: 0 }))
     case 2: {
-      const picks = [0, 1, n - 1]
+      const picks = rec.rootCoding?.take ?? [0, 1, n - 1]
       const names = ['首笔', '次笔', '末笔']
       return [...full].map((letter, i) => {
         if (i === 0) return { letter, kind: 'charroot', glyph: r[0], strokes: all, label: '报户口', color: 0 }
         const s = picks[i - 1]
-        return { letter, kind: 'stroke', strokes: [s], label: `${names[i - 1]}·${STROKE_NAMES[strokeType(rec, s)]}`, color: i }
+        const type = STROKE_KEYS.indexOf(letter)
+        // Some dictionary components (e.g. 虍 HAV) do not use the stroke-key rule.
+        // Never invent a stroke/highlight for an unverified mapping.
+        if (type < 1 || type !== strokeType(rec, s)) {
+          return { letter, kind: 'pad', strokes: [], label: '字库编码', color: -1 }
+        }
+        return { letter, kind: 'stroke', strokes: [s], label: `${rec.rootCoding ? '取码' : ''}${names[i - 1]}·${STROKE_NAMES[type]}`, color: i }
       })
     }
     case 3:
@@ -134,9 +140,16 @@ export function explainChar(ch: string, rec: CharRecord, roots: Record<string, R
     summary.push(`「${ch}」是 ${up(full[0])} 键的键名字（${ZONE_NAMES[k.zone]}第 ${k.pos} 位，${k.zone}${k.pos}），规则：连敲四下该键 → ${up(full)}。`)
   } else if (rec.t === 2) {
     const k = KEYS[full[0]]
-    summary.push(`「${ch}」本身就是一个成字字根（位于 ${up(full[0])} 键，区位 ${k.zone}${k.pos}）。`)
-    summary.push(`成字字根规则：先“报户口”敲所在键 ${up(full[0])}，再依次取首笔、次笔、末笔的笔画键（横G 竖H 撇T 点Y 折N），不足四码时到此为止。`)
-    summary.push(parts.slice(1).map((p) => `${p.label} → ${up(p.letter)}`).join('，') + '。')
+    summary.push(rec.component
+      ? `「${ch}」在这里作为偏旁部件展示，位于 ${up(full[0])} 键，不纳入入门成字字根练习。`
+      : `「${ch}」本身就是一个成字字根（位于 ${up(full[0])} 键，区位 ${k.zone}${k.pos}）。`)
+    if (parts.some((p) => p.kind === 'pad')) {
+      summary.push(`字库编码为 ${up(full)}；它不按“报户口 + 首笔 + 次笔 + 末笔”逐项对应，不能将这些字母当作笔顺名称。`)
+    } else {
+      summary.push(`成字字根规则：先“报户口”敲所在键 ${up(full[0])}，再取首笔、次笔、末笔的笔画键（横G 竖H 撇T 点/捺Y 折N）；只有两笔时取首笔、次笔，共三码。`)
+      if (rec.rootCoding) summary.push(`取码提示：${rec.rootCoding.note} 下方“书写笔顺”按现代笔顺播放，“取码演示”按五笔取码顺序高亮。`)
+      summary.push(parts.slice(1).map((p) => `${p.label} → ${up(p.letter)}`).join('，') + '。')
+    }
   } else if (rec.t === 3) {
     summary.push(`「${ch}」是单笔画字根：先敲两次该笔画所在键 ${up(full.slice(0, 2))}，再补两个 L → ${up(full)}。`)
   } else {

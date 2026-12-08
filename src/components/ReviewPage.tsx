@@ -1,3 +1,4 @@
+import { SearchLink } from './AppLink'
 import { useEffect, useMemo, useState } from 'react'
 import { getChar, getWordCodes, type RootInfo } from '../lib/data'
 import { useHistory } from '../lib/history'
@@ -84,8 +85,8 @@ export function ReviewPage({ roots, onSearch }: { roots: Record<string, RootInfo
               key={c.q}
               role="button"
               tabIndex={0}
-              onClick={() => toggle(c.q)}
-              onKeyDown={(e) => e.key === 'Enter' && toggle(c.q)}
+              onClick={(e) => { if (!(e.target as HTMLElement).closest('a')) toggle(c.q) }}
+              onKeyDown={(e) => { if (e.target === e.currentTarget && e.key === 'Enter') toggle(c.q) }}
               className="card flex aspect-[4/5] cursor-pointer select-none flex-col items-center justify-center gap-3 p-3 transition hover:-translate-y-0.5"
             >
               <span className={`font-kai ${[...c.q].length > 2 ? 'text-3xl' : 'text-6xl'}`}>{c.q}</span>
@@ -108,15 +109,12 @@ export function ReviewPage({ roots, onSearch }: { roots: Record<string, RootInfo
                       <span key={x}>{x}</span>
                     ))}
                   </div>
-                  <button
+                  <SearchLink
                     className="text-xs text-ink-2 underline-offset-2 hover:underline dark:text-white/50"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      onSearch(c.q)
-                    }}
+                    query={c.q} onSearch={onSearch}
                   >
                     查看详解
-                  </button>
+                  </SearchLink>
                 </div>
               ) : (
                 <span className="text-xs text-ink-2/60 dark:text-white/30">点击翻开</span>

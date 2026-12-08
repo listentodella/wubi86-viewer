@@ -1,3 +1,4 @@
+import { AppLink, SearchLink } from './AppLink'
 import { useRef, useState } from 'react'
 import { history, useHistory } from '../lib/history'
 
@@ -109,15 +110,16 @@ export function HistoryPanel({ open, onClose, onSearch, onReview }: Props) {
               >
                 {x.star ? '★' : '☆'}
               </button>
-              <button
+              <SearchLink
                 className="min-w-0 flex-1 truncate text-left"
-                onClick={() => {
-                  onSearch(x.q)
+                query={x.q}
+                onSearch={(q) => {
+                  onSearch(q)
                   onClose()
                 }}
               >
                 <span className={/^[a-z]+$/.test(x.q) ? 'font-mono tracking-wider' : 'font-kai text-xl'}>{x.q}</span>
-              </button>
+              </SearchLink>
               <span className="shrink-0 text-xs text-ink-2/70 dark:text-white/35">
                 {x.count > 1 && `${x.count} 次 · `}
                 {ago(x.last)}
@@ -137,9 +139,9 @@ export function HistoryPanel({ open, onClose, onSearch, onReview }: Props) {
           className="flex flex-wrap gap-2 border-t border-black/5 p-4 text-sm dark:border-white/10"
           style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 1rem)' }}
         >
-          <button className="btn" onClick={onReview} disabled={!starCount}>
+          <AppLink className="btn" href="/review" onNavigate={onReview}>
             复习易忘
-          </button>
+          </AppLink>
           <button className="btn" onClick={doExport}>
             导出
           </button>

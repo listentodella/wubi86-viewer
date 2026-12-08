@@ -1,3 +1,4 @@
+import { SearchLink } from './AppLink'
 import { useEffect, useState } from 'react'
 import type { CharRecord, DictCode } from '../lib/data'
 import { wordRule } from '../lib/explain'
@@ -51,8 +52,8 @@ function SegmentChip({ seg, onSearch }: { seg: Segment; onSearch: (q: string) =>
     )
   }
   return (
-    <button
-      onClick={() => onSearch(seg.text)}
+    <SearchLink
+      query={seg.text} onSearch={onSearch}
       title={`查看「${seg.text}」`}
       className="flex flex-col items-center gap-1.5 rounded-2xl border border-cinnabar/25 bg-white/80 px-3 py-2.5 transition hover:-translate-y-0.5 hover:border-cinnabar/50 dark:bg-white/5"
     >
@@ -64,7 +65,7 @@ function SegmentChip({ seg, onSearch }: { seg: Segment; onSearch: (q: string) =>
         <CommitCap commit={seg.commit} size="sm" />
       </span>
       <span className="text-[10px] text-ink-2/80 dark:text-white/40">{commitLabel(seg)}</span>
-    </button>
+    </SearchLink>
   )
 }
 
@@ -171,9 +172,9 @@ export function WordCard({ word, codes, recs, onSearch }: Props) {
           codes.map(([c, rank, n]) => {
             const commit = commitKey(c, rank, n)
             return (
-              <button
+              <SearchLink
                 key={c}
-                onClick={() => onSearch(c)}
+                query={c} onSearch={onSearch}
                 title={commit === null ? `第 ${rank} 候选，需要翻页` : commitLabel({ commit, rank })}
                 className="flex items-center rounded-xl border border-cinnabar/30 bg-cinnabar/5 px-3 py-1.5 transition hover:bg-cinnabar/10"
               >
@@ -183,7 +184,7 @@ export function WordCard({ word, codes, recs, onSearch }: Props) {
                 ) : (
                   <CommitCap commit={commit} />
                 )}
-              </button>
+              </SearchLink>
             )
           })
         ) : (
@@ -201,9 +202,9 @@ export function WordCard({ word, codes, recs, onSearch }: Props) {
           const take = takeMap.get(ci)
           const full = fulls[ci]
           return (
-            <button
+            <SearchLink
               key={ci}
-              onClick={() => onSearch(ch)}
+              query={ch} onSearch={onSearch}
               className={`flex min-w-[84px] flex-col items-center gap-1 rounded-2xl border px-3 py-2.5 transition hover:-translate-y-0.5 ${
                 take
                   ? 'border-cinnabar/30 bg-white/80 dark:bg-white/5'
@@ -225,7 +226,7 @@ export function WordCard({ word, codes, recs, onSearch }: Props) {
                   : '—'}
               </span>
               {!take && <span className="text-[10px]">不取码</span>}
-            </button>
+            </SearchLink>
           )
         })}
       </div>

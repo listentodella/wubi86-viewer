@@ -1,3 +1,5 @@
+import { AppLink, SearchLink } from './components/AppLink'
+import { pageHref } from './lib/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getChar, getMeta, getRoots, getWordCodes, type CharRecord, type DictCode, type Meta, type RootInfo } from './lib/data'
 import { history } from './lib/history'
@@ -17,10 +19,11 @@ import { BottomNav, type Page } from './components/BottomNav'
 import { isCoarsePointer } from './lib/mobile'
 import { readPracticeMode, type PracticeMode } from './lib/practice-mode'
 
-function readLocation(): { page: Page; q: string; practiceMode: PracticeMode } {
+function readLocation(): { page: Page; q: string; practiceMode: PracticeMode; practiceTier: string } {
   const p = location.pathname.replace(/\/+$/, '')
   const page: Page = p === '/roots' ? 'roots' : p === '/review' ? 'review' : p === '/practice' ? 'practice' : p === '/guide' ? 'guide' : 'search'
-  return { page, q: new URLSearchParams(location.search).get('q') ?? '', practiceMode: readPracticeMode(location.search) }
+  const params = new URLSearchParams(location.search)
+  return { page, q: params.get('q') ?? '', practiceMode: readPracticeMode(location.search), practiceTier: params.get('tier') ?? 'keyname' }
 }
 
 const isCode = (q: string) => /^[a-z]{1,4}$/i.test(q)
@@ -77,17 +80,13 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPop)
   }, [])
 
-  const navigate = useCallback((page: Page, q: string, replace = false, practiceMode: PracticeMode = 'simple1') => {
-    const path = page === 'search' ? '/' : `/${page}`
-    const params = new URLSearchParams()
-    if (q) params.set('q', q)
-    if (page === 'practice' && practiceMode !== 'simple1') params.set('mode', practiceMode)
-    const url = params.size ? `${path}?${params}` : path
+  const navigate = useCallback((page: Page, q: string, replace = false, practiceMode: PracticeMode = 'simple1', practiceTier = 'keyname') => {
+    const url = pageHref(page, q, practiceMode, practiceTier === 'keyname' ? '' : practiceTier)
     if (url !== location.pathname + location.search || location.hash) {
       if (replace) window.history.replaceState(null, '', url)
       else window.history.pushState(null, '', url)
     }
-    setLoc({ page, q, practiceMode })
+    setLoc({ page, q, practiceMode, practiceTier })
   }, [])
 
   const search = useCallback(
@@ -197,7 +196,7 @@ export default function App() {
       style={{ paddingTop: 'env(safe-area-inset-top)' }}
     >
       <header className="flex flex-wrap items-center gap-3 py-5">
-        <button onClick={() => search('')} className="flex items-center gap-2.5">
+        <SearchLink query={''} onSearch={search} className="flex items-center gap-2.5">
           <span className="grid h-10 w-10 place-items-center rounded-xl bg-cinnabar font-kai text-2xl text-white shadow-md shadow-cinnabar/30">
             五
           </span>
@@ -205,19 +204,20 @@ export default function App() {
             <span className="block font-kai text-xl">五笔字根图解</span>
             <span className="block text-[11px] tracking-wider text-ink-2 dark:text-white/45">86 版 · 微软五笔词库</span>
           </span>
-        </button>
+        </SearchLink>
         <nav className="ml-auto hidden items-center gap-1 text-sm sm:flex">
           {pages.map(([p, label]) => (
-            <button
+            <AppLink
               key={p}
-              onClick={() => navigate(p, p === 'search' ? input.trim() : '')}
+              href={pageHref(p, p === 'search' ? input.trim() : '')}
+              onNavigate={() => navigate(p, p === 'search' ? input.trim() : '')}
               aria-current={loc.page === p ? 'page' : undefined}
               className={`rounded-full px-3 py-1.5 transition ${
                 loc.page === p ? 'bg-ink text-paper dark:bg-white dark:text-black' : 'hover:bg-black/5 dark:hover:bg-white/10'
               }`}
             >
               {label}
-            </button>
+            </AppLink>
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-1 sm:ml-0">
@@ -291,9 +291,9 @@ export default function App() {
               {!q && (
                 <div className="mx-auto mt-5 flex max-w-2xl flex-wrap justify-center gap-2">
                   {EXAMPLES.map((e) => (
-                    <button key={e} className="btn text-sm" onClick={() => search(e)}>
+                    <SearchLink key={e} className="btn text-sm" query={e} onSearch={search}>
                       <span className={isCode(e) ? 'font-mono' : 'font-kai text-base'}>{e}</span>
-                    </button>
+                    </SearchLink>
                   ))}
                 </div>
               )}
@@ -355,6 +355,8 @@ export default function App() {
             roots={roots ?? {}}
             onSearch={search}
             mode={loc.practiceMode}
+            tierId={loc.practiceTier}
+            onTierChange={(tier) => navigate('practice', '', false, 'tier', tier)}
             onModeChange={(mode) => navigate('practice', '', false, mode)}
             onGuide={() => {
               navigate('guide', '')
@@ -404,7 +406,7 @@ export default function App() {
         }}
       />
 
-      <BottomNav page={loc.page} onNavigate={(p) => navigate(p, p === 'search' ? input.trim() : '')} />
+      <BottomNav page={loc.page} searchQuery={input.trim()} onNavigate={(p) => navigate(p, p === 'search' ? input.trim() : '')} />
     </div>
   )
 }

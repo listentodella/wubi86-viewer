@@ -11,3 +11,5 @@ export function readPracticeMode(search: string): PracticeMode {
 export function practiceHref(mode: PracticeMode): string {
   return mode === 'simple1' ? '/practice' : `/practice?mode=${mode}`
 }
+
+export const tierHref = (id: string) => `/practice?mode=tier&tier=${encodeURIComponent(id)}`

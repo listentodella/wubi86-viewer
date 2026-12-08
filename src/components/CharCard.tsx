@@ -1,7 +1,8 @@
+import { SearchLink } from './AppLink'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CharRecord, RootInfo } from '../lib/data'
 import { explainChar, type CodePart } from '../lib/explain'
-import { KEYS } from '../lib/keys'
+import { KEYS, STROKE_NAMES } from '../lib/keys'
 import { history, useHistory } from '../lib/history'
 import { RichText, RootGlyph, slotColor } from './RootGlyph'
 import { Tianzige } from './Tianzige'
@@ -87,8 +88,14 @@ export function CharCard({ ch, rec, roots, onSearch, compact }: Props) {
   let activeSlot: number | undefined
   let visible: number | undefined
   if (demo?.kind === 'split') {
-    strokeColor = Array(nStrokes).fill(-2)
-    splitSteps.slice(0, demo.step).forEach((p) => p.strokes.forEach((s) => (strokeColor[s] = p.color)))
+    if (rec.t === 2) {
+      const part = splitSteps[demo.step - 1]
+      active = part?.strokes ?? (demo.step === 0 ? [] : null)
+      activeSlot = part?.color
+    } else {
+      strokeColor = Array(nStrokes).fill(-2)
+      splitSteps.slice(0, demo.step).forEach((p) => p.strokes.forEach((s) => (strokeColor[s] = p.color)))
+    }
   } else if (demo?.kind === 'order') {
     visible = demo.step
   } else if (hover !== null || pinned !== null) {
@@ -115,23 +122,33 @@ export function CharCard({ ch, rec, roots, onSearch, compact }: Props) {
             />
           </div>
           {hasStrokes && (
-            <div className="flex gap-2 text-sm">
+            <div className="flex flex-wrap justify-center gap-2 text-sm">
               {splitSteps.length > 0 && (
                 <button className="btn" onClick={() => play('split')}>
-                  ▶ 拆解演示
+                  {rec.t === 2 ? '▶ 取码演示' : '▶ 拆解演示'}
                 </button>
               )}
               <button className="btn" onClick={() => play('order')}>
-                ✎ 笔顺
+                ✎ 书写笔顺
               </button>
+              {demo && <button className="btn" onClick={() => { window.clearInterval(timer.current); setDemo(null) }}>停止演示</button>}
             </div>
+          )}
+          {hasStrokes && (
+            <p aria-live="polite" className="min-h-10 text-center text-xs leading-5 text-ink-2 dark:text-white/60">
+              {demo?.kind === 'order'
+                ? demo.step === 0 ? '准备书写…' : demo.step <= nStrokes ? `书写第 ${demo.step} / ${nStrokes} 笔 · ${STROKE_NAMES[Number(rec.ss?.[demo.step - 1])] || ''}` : '书写完成'
+                : demo?.kind === 'split'
+                  ? splitSteps[demo.step - 1] ? `第 ${demo.step} 码 · ${splitSteps[demo.step - 1].label} → ${splitSteps[demo.step - 1].letter.toUpperCase()}` : demo.step === 0 ? '准备取码…' : '取码完成'
+                  : '点下方取码卡片可高亮对应笔画；书写笔顺与五笔取码分别演示。'}
+            </p>
           )}
           {!hasStrokes && <p className="text-xs text-ink-2/70 dark:text-white/40">暂无该字的笔画矢量数据</p>}
         </div>
 
         <div className="min-w-0">
           <header className="flex flex-wrap items-start gap-x-4 gap-y-2">
-            <h2 className="font-kai text-6xl leading-none">{ch}</h2>
+            <h2 className={`${rec.t === 2 ? 'font-zhengkai-roots' : 'font-kai'} text-6xl leading-none`}>{ch}</h2>
             <div className="flex flex-col gap-1 pt-1 text-sm text-ink-2 dark:text-white/60">
               {rec.py && <span className="text-base">{rec.py}</span>}
               <span className="flex flex-wrap gap-x-3">
@@ -186,13 +203,13 @@ export function CharCard({ ch, rec, roots, onSearch, compact }: Props) {
                 key={c.code}
                 className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-black/5 px-4 py-2.5 last:border-0 odd:bg-black/[0.015] dark:border-white/5 dark:odd:bg-white/[0.02]"
               >
-                <button
+                <SearchLink
                   className="font-mono text-lg font-semibold tracking-widest text-cinnabar hover:underline dark:text-[#ff8a7a]"
-                  onClick={() => onSearch(c.code)}
+                  query={c.code} onSearch={onSearch}
                   title="查看该编码的所有候选"
                 >
                   {c.code}
-                </button>
+                </SearchLink>
                 <span className="rounded-full bg-black/5 px-2 py-0.5 text-xs dark:bg-white/10">{c.label}</span>
                 {c.rank > 1 && (
                   <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800 dark:bg-amber-400/15 dark:text-amber-300">
@@ -246,7 +263,7 @@ function PartChip({
     >
       <span className="flex h-9 items-center justify-center">
         {part.kind === 'pad' ? (
-          <span className="text-sm opacity-50">补码</span>
+          <span className="text-sm opacity-50">{part.label || '补码'}</span>
         ) : part.glyph ? (
           <RootGlyph id={part.glyph} roots={roots} color={color} size={34} />
         ) : (
@@ -261,7 +278,7 @@ function PartChip({
       >
         {part.letter}
       </span>
-      <span className="max-w-full truncate text-[11px] text-ink-2 dark:text-white/50">{part.label}</span>
+      <span className="max-w-full text-center text-[11px] leading-4 text-ink-2 dark:text-white/50">{part.label}</span>
     </button>
   )
 }

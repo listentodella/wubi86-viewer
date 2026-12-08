@@ -6,6 +6,7 @@ import opentype from 'opentype.js'
 import { loadWubi, loadChars, loadHanziWriter, loadMs, SRC } from './lib/load.mjs'
 import { buildRootModel, rootUnitsOf, segmentChar } from './lib/roots.mjs'
 import { getTutorialTiers } from './lib/tutorial-tiers.mjs'
+import { PRACTICE_CHARACTER_ROOTS, COMPONENT_ROOTS, ROOT_CODING_OVERRIDES } from './lib/character-roots.mjs'
 
 const OUT = 'public/data'
 rmSync(OUT, { recursive: true, force: true })
@@ -138,6 +139,8 @@ for (const ch of allChars) {
     stats.decomposed++
     rec.full = w.code
     rec.t = w.keyUnit ? 1 : w.strokeUnit ? 3 : w.charUnit ? 2 : 0
+    if (rec.t === 2 && COMPONENT_ROOTS.has(ch)) rec.component = true
+    if (rec.t === 2 && ROOT_CODING_OVERRIDES[ch]) rec.rootCoding = ROOT_CODING_OVERRIDES[ch]
     const ru = w.keyUnit || w.charUnit || w.strokeUnit ? w.units : rootUnitsOf(w, model.idUnits)
     rec.r = ru.map(hex)
     if (rec.t === 0 && ru.length < w.units.length) rec.idu = hex(w.units[w.units.length - 1])
@@ -190,12 +193,23 @@ const keynames = tierChars.key
 // 成字字根只练简体，并以网页实际随附的正楷字体覆盖为准，避免系统字体回退。
 const zhengkai = JSON.parse(readFileSync('public/fonts/zhengkai-roots.json', 'utf8'))
 const zhengkaiChars = new Set([...zhengkai.chars])
-const charRoots = byFreq(tierChars.char.filter((ch) => chars.get(ch)?.jianti === ch && zhengkaiChars.has(ch)))
+const syllabus = new Set(PRACTICE_CHARACTER_ROOTS)
+const charRoots = byFreq(tierChars.char.filter((ch) => syllabus.has(ch) && chars.get(ch)?.jianti === ch && zhengkaiChars.has(ch)))
+// Fail the build if any answer, stroke label or animation highlight would disagree.
+for (const ch of charRoots) {
+  const code = wubi.get(ch).code
+  const seq = chars.get(ch).strokeSeq
+  const take = ROOT_CODING_OVERRIDES[ch]?.take ?? [0, 1, seq.length - 1].slice(0, code.length - 1)
+  if (code !== code[0] + take.map((i) => ' ghtyn'[Number(seq[i])]).join('')
+    || take.some((i) => i >= (loadHanziWriter(ch)?.strokes.length ?? 0))) {
+    throw new Error(`Unverified character-root coding: ${ch} ${code}`)
+  }
+}
 const strokes = tierChars.stroke.filter((ch) => '一丨丿丶乙'.includes(ch))
 const tiers = [
   { id: 'keyname', stage: 1, title: '键名汉字', hint: '连按四下所在键（多数输入法可「按一下 + 选 2」）', codeLen: 4, chars: keynames.join('') },
   simple1Tier,
-  { id: 'charroot', stage: 1, title: '成字字根', hint: '按横竖撇点折分区练简体正楷；报户口 + 首笔 + 次笔 + 末笔，两笔字全码 3 码', codeLen: 0, chars: charRoots.join(''), rootKeys: Object.fromEntries(charRoots.map((ch) => [ch, wubi.get(ch).code[0]])) },
+  { id: 'charroot', stage: 1, title: '成字字根', hint: '只练独立成字的简体字根；报户口 + 首笔 + 次笔 + 末笔，特殊取码可看演示', codeLen: 0, chars: charRoots.join(''), rootKeys: Object.fromEntries(charRoots.map((ch) => [ch, wubi.get(ch).code[0]])), answerCodes: Object.fromEntries(charRoots.map((ch) => [ch, wubi.get(ch).code])) },
   { id: 'stroke', stage: 1, title: '单笔画', hint: '报户口 + 该笔画 + LL', codeLen: 0, chars: strokes.join('') },
   { id: 'common500', stage: 2, title: '常用字 500', hint: '字频前 500，按全码作答（反馈里会给出简码）', codeLen: 0, chars: simpleChars.slice(0, 500).join('') },
   simple2Tier,

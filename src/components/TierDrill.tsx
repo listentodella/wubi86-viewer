@@ -7,6 +7,8 @@ import { CharRootDrill } from './CharRootDrill'
 import { CodeDrill } from './CodeDrill'
 import { FingerWarmup } from './FingerWarmup'
 import { ROOT_CHART } from './RootChartPanel'
+import { AppLink } from './AppLink'
+import { tierHref } from '../lib/practice-mode'
 
 const ROUND = 10
 
@@ -14,11 +16,13 @@ interface TierDrillProps {
   roots: Record<string, RootInfo>
   onSearch: (q: string) => void
   focusTierId?: 'simple1' | 'simple2'
-  nextPractice?: { label: string; onClick: () => void }
+  nextPractice?: { label: string; href: string; onClick: () => void }
+  selectedTierId?: string
+  onTierChange?: (id: string) => void
 }
 
 /** Reuse the learning route engine for both the route and its two direct beginner entries. */
-export function TierDrill({ roots, onSearch, focusTierId, nextPractice }: TierDrillProps) {
+export function TierDrill({ roots, onSearch, focusTierId, nextPractice, selectedTierId, onTierChange }: TierDrillProps) {
   const [tiers, setTiers] = useState<PracticeTier[] | null>(null)
   const [tierId, setTierId] = useState('')
   const [run, setRun] = useState(0)
@@ -41,7 +45,12 @@ export function TierDrill({ roots, onSearch, focusTierId, nextPractice }: TierDr
     }
   }, [focusTierId])
 
-  const tier = tiers?.find((t) => t.id === tierId) ?? null
+  const tier = tiers?.find((t) => t.id === (selectedTierId ?? tierId)) ?? tiers?.[0] ?? null
+  const selectTier = (id: string) => {
+    setTierId(id)
+    setRun((n) => n + 1)
+    onTierChange?.(id)
+  }
   const draw = useCallback(
     (used: Set<string>) => (tier ? tierQuestion(tier, used) : Promise.resolve(null)),
     [tier],
@@ -94,13 +103,11 @@ export function TierDrill({ roots, onSearch, focusTierId, nextPractice }: TierDr
               const rec = records[t.id]
               const active = t.id === tier.id
               return (
-                <button
+                <AppLink
                   key={t.id}
-                  aria-pressed={active}
-                  onClick={() => {
-                    setTierId(t.id)
-                    setRun((n) => n + 1)
-                  }}
+                  href={tierHref(t.id)}
+                  aria-current={active ? 'page' : undefined}
+                  onNavigate={() => selectTier(t.id)}
                   className={`flex flex-col gap-1 rounded-2xl border px-3 py-2 text-left transition ${
                     active
                       ? 'border-cinnabar/60 bg-cinnabar/10'
@@ -116,7 +123,7 @@ export function TierDrill({ roots, onSearch, focusTierId, nextPractice }: TierDr
                   <span className="text-[11px] text-emerald-600 dark:text-emerald-400">
                     {rec ? `最佳 ${Math.round(rec.best * 100)}% · ${rec.rounds} 轮` : '未练过'}
                   </span>
-                </button>
+                </AppLink>
               )
             })}
           </div>
@@ -129,7 +136,7 @@ export function TierDrill({ roots, onSearch, focusTierId, nextPractice }: TierDr
           tier={tier}
           roots={roots}
           onSearch={onSearch}
-          nextAction={next && <button className="btn" onClick={() => { setTierId(next.id); setRun((n) => n + 1) }}>下一层：{next.title} →</button>}
+          nextAction={next && <AppLink className="btn" href={tierHref(next.id)} onNavigate={() => selectTier(next.id)}>下一层：{next.title} →</AppLink>}
         />
       ) : <CodeDrill
         key={`${tier.id}-${run}`}
@@ -140,24 +147,22 @@ export function TierDrill({ roots, onSearch, focusTierId, nextPractice }: TierDr
         subtitle={`${tier.title} · ${focusTierId ? `入门第 ${step} 步` : `阶段 ${tier.stage}`} · ${tier.hint}`}
         options={
           <span className="text-ink-2 dark:text-white/55">
-            本层 {charCount} 字 · {fullRound ? `每轮全部 ${total} 题，随机不重复` : `一轮 ${total} 题`} · 答对即自动进入下一题
+            本层 {charCount} 字 · {fullRound ? `每轮全部 ${total} 题，随机不重复` : `一轮 ${total} 题`} · 可勾选答对自动下一题
           </span>
         }
         chart={tier.chart ?? ROOT_CHART}
         onFinish={(s) => recordTierRound(tier.id, accuracy(s), s.score)}
         extraActions={
           nextPractice ? (
-            <button className="btn" onClick={nextPractice.onClick}>下一步：{nextPractice.label} →</button>
+            <AppLink className="btn" href={nextPractice.href} onNavigate={nextPractice.onClick}>下一步：{nextPractice.label} →</AppLink>
           ) : next ? (
-            <button
+            <AppLink
               className="btn"
-              onClick={() => {
-                setTierId(next.id)
-                setRun((n) => n + 1)
-              }}
+              href={tierHref(next.id)}
+              onNavigate={() => selectTier(next.id)}
             >
               下一层：{next.title} →
-            </button>
+            </AppLink>
           ) : null
         }
       />}

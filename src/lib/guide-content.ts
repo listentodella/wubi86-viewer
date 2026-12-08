@@ -142,9 +142,10 @@ export const GUIDE_CHAPTERS: GuideChapter[] = [
       { text: '西', code: 'sghg', explanation: 'S 报户口，首笔横 G，次笔竖 H，末笔横 G。' },
       { text: '文', code: 'yygy', explanation: 'Y 报户口，首笔点 Y，次笔横 G，末笔捺 Y。' },
       { text: '二', code: 'fgg', explanation: '只有两笔：F 报户口，再打两横 G、G，不重复补末笔。' },
+      { text: '止', code: 'hhhg', explanation: 'H 报户口，再取竖 H、竖 H、横 G。注意：取的是现代书写第 1、3、4 笔；现代第 2 笔为横，不能直接套作取码次笔。' },
       { text: '一', code: 'ggll', explanation: '单笔画全码；其他四个单笔画分别是 hhll、ttll、yyll、nnll。' },
     ],
-    reminder: '很多字有简码，日常不必总打全码；但理解完整取码方法，有助于学习词组和处理陌生字。',
+    reminder: '很多字有简码，日常不必总打全码；但理解完整取码方法，有助于学习词组和处理陌生字。本站补充：止、方、力、乃、戈、戋的 86 取码与现代书写笔顺有差异，练习答案可分别播放书写笔顺和取码演示。虍、氵、扌等偏旁形态留在字根表中，不作为入门成字字根练习题。',
     actions: [{ label: '练键名、成字字根和单笔画', mode: 'tier' }],
   },
   {

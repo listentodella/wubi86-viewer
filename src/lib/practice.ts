@@ -1,4 +1,4 @@
-import { getChar, getCharShard, getCodeShard, getWordCodes, type DictCode, type PracticeTier } from './data'
+import { getChar, getCharShard, getCodeShard, getWordCodes, type DictCode, type PracticeTier } from './data.ts'
 
 /** a–y are the 25 coding keys (z is the wildcard key and never appears in a code). */
 export const CODE_LETTERS = 'abcdefghijklmnopqrstuvwxy'

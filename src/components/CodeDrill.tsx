@@ -1,3 +1,4 @@
+import { SearchLink } from './AppLink'
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { getChar, type CharRecord, type PracticeChartInfo, type RootInfo } from '../lib/data'
 import { buildParts } from '../lib/explain'
@@ -16,6 +17,7 @@ import { ROOT_CHART, RootChartPanel } from './RootChartPanel'
 import { RootGlyph, slotColor } from './RootGlyph'
 import { Stat } from './Stat'
 import { isCoarsePointer, keepAboveKeyboard } from '../lib/mobile'
+import { CharCard } from './CharCard'
 
 type Phase = 'ready' | 'loading' | 'run' | 'done'
 
@@ -44,6 +46,8 @@ export interface CodeDrillProps {
   subtitle?: ReactNode
   /** 正楷题库使用随站点加载的字体，题目与错题回顾保持一致。 */
   questionFont?: 'kai' | 'zheng'
+  /** Beginners may need time to inspect stroke/coding explanations after correct answers. */
+  autoAdvanceDefault?: boolean
   /** extra buttons on the results card */
   extraActions?: ReactNode
   onFinish?: (stats: DrillStats) => void
@@ -58,12 +62,20 @@ export interface CodeDrillProps {
 }
 
 /** Shared engine for every code-dictation drill (random dictation and the tier route). */
-export function CodeDrill({ roots, onSearch, total, draw, options, subtitle, questionFont = 'kai', extraActions, onFinish, onAttempt, onRestart, questionLabel, mistakeNote, chart = ROOT_CHART }: CodeDrillProps) {
+export function CodeDrill({ roots, onSearch, total, draw, options, subtitle, questionFont = 'kai', autoAdvanceDefault = true, extraActions, onFinish, onAttempt, onRestart, questionLabel, mistakeNote, chart = ROOT_CHART }: CodeDrillProps) {
   const questionFontClass = questionFont === 'zheng' ? 'font-zhengkai-roots' : 'font-kai'
   const [phase, setPhase] = useState<Phase>('loading')
   const [q, setQ] = useState<Question | null>(null)
   const [buffer, setBuffer] = useState('')
   const [attempt, setAttempt] = useState<Attempt | null>(null)
+  const [detailsOpen, setDetailsOpen] = useState(false)
+  const [holdAnswer, setHoldAnswer] = useState(false)
+  const [autoNext, setAutoNext] = useState(() => {
+    try {
+      const saved = localStorage.getItem('practice-auto-next')
+      return saved === null ? autoAdvanceDefault : saved === '1'
+    } catch { return autoAdvanceDefault }
+  })
   const [stats, setStats] = useState<DrillStats>(() => newStats(total))
   const [wrong, setWrong] = useState<WrongItem[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -130,6 +142,8 @@ export function CodeDrill({ roots, onSearch, total, draw, options, subtitle, que
     finished.current = false
     setError(null)
     setAttempt(null)
+    setDetailsOpen(false)
+    setHoldAnswer(false)
     bufferRef.current = ''
     setBuffer('')
     setWrong([])
@@ -184,6 +198,8 @@ export function CodeDrill({ roots, onSearch, total, draw, options, subtitle, que
       judged.current = false
       // 题目、判定、输入框一次性换掉：中间不出现「出题中」，页面也就不会塌一下再撑开
       setAttempt(null)
+      setDetailsOpen(false)
+      setHoldAnswer(false)
       bufferRef.current = ''
       setBuffer('')
       setQ(next)
@@ -211,6 +227,7 @@ export function CodeDrill({ roots, onSearch, total, draw, options, subtitle, que
       const ok = code === q.code
       const delta = ok ? scoreFor(q.code.length, stats.streak) : 0
       setAttempt({ ok, code, delta })
+      if (!ok && [...q.text].length === 1) setDetailsOpen(true)
       setStats((s) => applyAttempt(s, ok, q))
       if (!ok) setWrong((w) => [...w.slice(0, 19), { text: q.text, code: q.code, typed: code }])
       attemptRef.current?.(q, ok)
@@ -222,6 +239,7 @@ export function CodeDrill({ roots, onSearch, total, draw, options, subtitle, que
     if (!q || attempt || judged.current) return
     judged.current = true
     setAttempt({ ok: false, code: '', delta: 0 })
+    if ([...q.text].length === 1) setDetailsOpen(true)
     setStats((s) => applyAttempt(s, false, q))
     setWrong((w) => [...w.slice(0, 19), { text: q.text, code: q.code, typed: '（跳过）' }])
     attemptRef.current?.(q, false)
@@ -238,10 +256,10 @@ export function CodeDrill({ roots, onSearch, total, draw, options, subtitle, que
 
   // a correct answer moves on by itself so the drill keeps its rhythm
   useEffect(() => {
-    if (!attempt?.ok) return
+    if (!attempt?.ok || holdAnswer || !autoNext || phase !== 'run') return
     const t = window.setTimeout(advance, 750)
     return () => window.clearTimeout(t)
-  }, [attempt, advance])
+  }, [attempt, advance, holdAnswer, autoNext, phase])
 
   useEffect(() => {
     if (phase !== 'run') return
@@ -348,7 +366,8 @@ export function CodeDrill({ roots, onSearch, total, draw, options, subtitle, que
         >
         <section
           className="card p-6 sm:p-10"
-          onClick={() => {
+          onClick={(event) => {
+            if ((event.target as HTMLElement).closest('button, a, input, label, [data-answer-details]')) return
             engaged.current = true
             inputRef.current?.focus({ preventScroll: true })
             if (inputRef.current) keepAboveKeyboard(inputRef.current)
@@ -403,6 +422,14 @@ export function CodeDrill({ roots, onSearch, total, draw, options, subtitle, que
               >
                 键位图 {chartOpen ? '开' : '关'}
               </button>
+              <label className="flex min-h-9 cursor-pointer items-center gap-2 text-xs text-ink-2 dark:text-white/60">
+                <input type="checkbox" checked={autoNext} onChange={(event) => {
+                  const checked = event.target.checked
+                  setAutoNext(checked)
+                  try { localStorage.setItem('practice-auto-next', checked ? '1' : '0') } catch { /* current session still works */ }
+                }} />
+                答对自动下一题
+              </label>
             </div>
 
             {attempt && (
@@ -443,9 +470,12 @@ export function CodeDrill({ roots, onSearch, total, draw, options, subtitle, que
                     其他编码：<span className="font-mono">{q.alternatives.join('、')}</span>
                   </p>
                 )}
-                {[...q.text].length === 1 && <GlyphRow text={q.text} roots={roots} />}
-                <div className="mt-3 flex items-center gap-2">
-                  {!attempt.ok ? (
+                {[...q.text].length === 1 && !detailsOpen && <GlyphRow key={q.text} text={q.text} roots={roots} />}
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {[...q.text].length === 1 && <button className="btn" aria-expanded={detailsOpen} onClick={() => { setHoldAnswer(true); setDetailsOpen((open) => !open) }}>
+                    {detailsOpen ? '收起讲解' : '查看笔顺与取码（留在本题）'}
+                  </button>}
+                  {!attempt.ok || holdAnswer || !autoNext ? (
                     <button className="btn" onClick={advance}>
                       下一题 →
                     </button>
@@ -453,6 +483,7 @@ export function CodeDrill({ roots, onSearch, total, draw, options, subtitle, que
                     <span className="text-xs text-ink-2/60 dark:text-white/35">自动进入下一题…</span>
                   )}
                 </div>
+                {detailsOpen && <div data-answer-details className="mt-4"><AnswerDetails key={q.text} text={q.text} roots={roots} onSearch={onSearch} /></div>}
               </div>
             )}
           </div>
@@ -480,9 +511,9 @@ export function CodeDrill({ roots, onSearch, total, draw, options, subtitle, que
               <h4 className="text-sm font-medium text-ink-2 dark:text-white/55">错题回顾（点开查看拆解）</h4>
               <div className="mt-2 flex flex-wrap gap-2">
                 {wrong.map((w, i) => (
-                  <button
+                  <SearchLink
                     key={`${w.text}-${i}`}
-                    onClick={() => onSearch(w.text)}
+                    query={w.text} onSearch={onSearch}
                     title={`查看「${w.text}」的拆解`}
                     className="flex items-center gap-2 rounded-xl border border-black/10 px-2.5 py-1.5 transition hover:border-cinnabar/50 dark:border-white/15"
                   >
@@ -491,7 +522,7 @@ export function CodeDrill({ roots, onSearch, total, draw, options, subtitle, que
                     {w.typed && (
                       <span className="text-[11px] text-ink-2/60 line-through dark:text-white/30">{w.typed}</span>
                     )}
-                  </button>
+                  </SearchLink>
                 ))}
               </div>
             </div>
@@ -506,6 +537,19 @@ export function CodeDrill({ roots, onSearch, total, draw, options, subtitle, que
       )}
     </div>
   )
+}
+
+function AnswerDetails({ text, roots, onSearch }: { text: string; roots: Record<string, RootInfo>; onSearch: (q: string) => void }) {
+  const [rec, setRec] = useState<CharRecord | null | undefined>(undefined)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    let alive = true
+    getChar(text).then((record) => { if (alive) setRec(record) }).catch(() => { if (alive) setFailed(true) })
+    return () => { alive = false }
+  }, [text])
+  if (failed) return <p role="status">讲解暂时加载失败，可继续本轮练习。</p>
+  if (rec === undefined) return <p role="status">正在加载笔顺与取码讲解…</p>
+  return <CharCard ch={text} rec={rec} roots={roots} onSearch={onSearch} />
 }
 
 /** Root glyphs of the answered character, reusing the same decomposition as the detail card. */

@@ -1,3 +1,4 @@
+import { SearchLink } from './AppLink'
 import { useEffect, useState } from 'react'
 import type { RootInfo } from '../lib/data'
 import { getRootReverse, type RootReverse } from '../lib/data'
@@ -85,9 +86,9 @@ export function ReverseList({
       </p>
       <div className="mt-2 flex flex-wrap gap-1.5">
         {data.c.map((ch, i) => (
-          <button
+          <SearchLink
             key={ch}
-            onClick={() => onPickChar(ch)}
+            query={ch} onSearch={onPickChar}
             className={`relative rounded-md border px-2 py-1 font-kai text-lg leading-none transition hover:border-cinnabar hover:text-cinnabar ${
               i < data.k
                 ? 'border-emerald-600/30 bg-emerald-500/5 dark:border-emerald-400/25'
@@ -99,7 +100,7 @@ export function ReverseList({
             {i < data.k && (
               <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" />
             )}
-          </button>
+          </SearchLink>
         ))}
       </div>
     </div>
